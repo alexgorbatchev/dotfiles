@@ -5,11 +5,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"os"
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -516,4 +518,27 @@ func TestTabHandler_MutexSharing(t *testing.T) {
 	if !ok || subHandler.mu != th.mu {
 		t.Errorf("WithTag did not preserve mu pointer")
 	}
+}
+
+func TestPromptWriterFlushesPartialLinesWhileCommandRuns(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var output bytes.Buffer
+		writer := NewPromptWriter(New(Config{Writer: &output}), "|")
+		_, _ = io.WriteString(writer, "Ready")
+		_, _ = io.WriteString(writer, " for input\n")
+		if !strings.Contains(output.String(), "| Ready for input\n") {
+			t.Fatalf("unexpected output before the pause: %q", output.String())
+		}
+
+		_, _ = io.WriteString(writer, "Proceed? ")
+		time.Sleep(time.Second)
+		synctest.Wait()
+		if !strings.Contains(output.String(), "| Proceed? ") {
+			t.Fatalf("prompt was still buffered: %q", output.String())
+		}
+		writer.Flush()
+		if strings.Count(output.String(), "| Proceed? ") != 1 {
+			t.Fatalf("expected one prompt after the pause: %q", output.String())
+		}
+	})
 }

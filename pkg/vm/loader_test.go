@@ -12,12 +12,15 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/alexgorbatchev/dotfiles/pkg/arch"
 	"github.com/alexgorbatchev/dotfiles/pkg/config"
 	"github.com/alexgorbatchev/dotfiles/pkg/exec"
 	"github.com/alexgorbatchev/dotfiles/pkg/fs"
 	"github.com/alexgorbatchev/dotfiles/pkg/logger"
+	"github.com/dop251/goja"
 	"github.com/go-sourcemap/sourcemap"
 )
 
@@ -2630,4 +2633,38 @@ func TestProjectOnlyLoadPreservesProjectValidationAndSkipsTools(t *testing.T) {
 	if _, _, _, err := LoadTypeScriptConfig(log, fsys, configPath, WithProjectOnly()); err == nil {
 		t.Fatal("project-only load accepted an invalid project")
 	}
+}
+
+func TestHookShellShowsPromptBeforeCommandExits(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var output bytes.Buffer
+		runner := exec.NewMockRunner()
+		runner.RegisterFunc("bash", func(cmd *exec.MockCmd) error {
+			_, _ = io.WriteString(cmd.Stderr(), "Proceed? ")
+			_, _ = io.WriteString(cmd.Stdout(), "Ready\n")
+			time.Sleep(time.Second)
+			synctest.Wait()
+			if !strings.Contains(output.String(), "| Proceed? \n") {
+				t.Errorf("prompt missing while command runs: %q", output.String())
+			}
+			_, _ = io.WriteString(cmd.Stdout(), "Confirmed\n")
+			return nil
+		})
+
+		runtime := goja.New()
+		if err := registerHookShell(t.Context(), runtime, logger.New(logger.Config{Writer: &output}), runner, nil); err != nil {
+			t.Fatal(err)
+		}
+		result, err := runtime.RunString(`shellExec("demo", "confirm", "", false, false)`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		object := result.ToObject(runtime)
+		if got := object.Get("stderr").String(); got != "Proceed? " {
+			t.Errorf("captured stderr = %q", got)
+		}
+		if got := object.Get("stdout").String(); got != "Ready\nConfirmed\n" {
+			t.Errorf("captured stdout = %q", got)
+		}
+	})
 }
