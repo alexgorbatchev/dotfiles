@@ -673,10 +673,12 @@ func registerHookShell(ctx context.Context, vm *goja.Runtime, log *logger.Logger
 		// read it back with .text() while the person watching still wants to see it.
 		var stdout, stderr strings.Builder
 		if toolLog != nil && !quiet {
-			writer := logger.NewLineWriter(toolLog, "|")
-			defer writer.Flush()
-			cmd.SetStdout(io.MultiWriter(&stdout, writer))
-			cmd.SetStderr(io.MultiWriter(&stderr, writer))
+			stdoutLog := logger.NewPromptWriter(toolLog, "|")
+			stderrLog := logger.NewPromptWriter(toolLog, "|")
+			defer stdoutLog.Flush()
+			defer stderrLog.Flush()
+			cmd.SetStdout(io.MultiWriter(&stdout, stdoutLog))
+			cmd.SetStderr(io.MultiWriter(&stderr, stderrLog))
 		} else {
 			cmd.SetStdout(&stdout)
 			cmd.SetStderr(&stderr)
