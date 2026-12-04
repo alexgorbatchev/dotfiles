@@ -119,7 +119,6 @@ export interface IShellOutput {
   exitCode: number;
 }
 
-type ConfigRunner = (ctx: unknown) => unknown;
 type ToolRunner = (install: unknown, ctx: unknown) => unknown;
 type DedentInput = string | TemplateStringsArray;
 
@@ -674,11 +673,22 @@ function recordToolFactory(result: unknown): void {
  * @param callback Factory function returning project configuration paths, features, and settings.
  */
 export function defineConfig(callback: ConfigFactory): unknown {
-  if (typeof callback === "function") {
-    const fn = callback as ConfigRunner;
-    return fn(globalThis.configContext);
+  // Go invokes the default export only in the project VM. Importing its named
+  // defineTool in a tool or hook VM must never rerun the config factory.
+  function project(plugins: RuntimePlugin[]): unknown {
+    return Object.assign((ctx: IConfigContext) => (typeof callback === "function" ? callback(ctx) : callback), {
+      use: (plugin: RuntimePlugin) => project([...plugins, plugin]),
+      defineTool: (configure: AsyncConfigureTool) => defineTool(configure, plugins),
+    });
   }
-  return callback;
+  return project([]);
+}
+
+type PluginMethods = Record<string, (context: unknown, ...args: unknown[]) => unknown>;
+type RuntimePlugin = { installer?: PluginMethods; shell?: PluginMethods };
+
+export function definePlugin(plugin: RuntimePlugin): RuntimePlugin {
+  return plugin;
 }
 
 /**
@@ -686,7 +696,34 @@ export function defineConfig(callback: ConfigFactory): unknown {
  *
  * @param callback Builder function configuring installer, binaries, symlinks, and shell settings.
  */
-export function defineTool(callback: AsyncConfigureTool): unknown {
+export function defineTool(callback: AsyncConfigureTool, plugins: RuntimePlugin[] = []): unknown {
+  function extend<T extends Record<string, unknown>>(
+    target: T,
+    group: keyof RuntimePlugin,
+    owner: Record<string, unknown>,
+  ): T {
+    for (const plugin of plugins) {
+      for (const [name, method] of Object.entries(plugin[group] ?? {})) {
+        if (name in target || name === "then" || name === "toJSON") {
+          throw new Error("Conflicting " + group + " plugin method: " + name);
+        }
+        Object.defineProperty(target, name, {
+          value: (...args: unknown[]) => {
+            const params = owner["installParams"] as Record<string, unknown>;
+            const context =
+              group === "shell"
+                ? { shell: target, tool: toolCtx }
+                : { installer: target, tool: toolCtx, source: { repo: params["repo"] } };
+            const result = method(context, ...args);
+            if (result instanceof Promise) throw new Error("Plugin method " + name + " must register synchronously");
+            return target;
+          },
+        });
+      }
+    }
+    return target;
+  }
+
   function createInstall(targetBuilder: Record<string, unknown>) {
     return function install(method?: string, params?: unknown): unknown {
       if (method) {
@@ -740,7 +777,7 @@ export function defineTool(callback: AsyncConfigureTool): unknown {
       _isInactive: true,
     };
     Object.assign(inactive, builderMethods);
-    return inactive;
+    return extend(inactive, "installer", inactive);
   }
 
   const builderMethods: Record<string, unknown> = {
@@ -969,28 +1006,28 @@ export function defineTool(callback: AsyncConfigureTool): unknown {
         sc[sh] ??= { env: {}, aliases: {}, scripts: [], completions: null, functions: {} };
         return createShellBuilder(sc[sh] as Record<string, unknown>, sh);
       });
-      cb(createMultiShellBuilder(builders));
+      cb(extend(createMultiShellBuilder(builders), "shell", this));
       return this;
     },
 
     zsh(cb: Function) {
       const sc = (this["shellConfigs"] || {}) as Record<string, unknown>;
       sc["zsh"] ??= { env: {}, aliases: {}, scripts: [], completions: null, functions: {} };
-      cb(createShellBuilder(sc["zsh"] as Record<string, unknown>, "zsh"));
+      cb(extend(createShellBuilder(sc["zsh"] as Record<string, unknown>, "zsh"), "shell", this));
       return this;
     },
 
     bash(cb: Function) {
       const sc = (this["shellConfigs"] || {}) as Record<string, unknown>;
       sc["bash"] ??= { env: {}, aliases: {}, scripts: [], completions: null, functions: {} };
-      cb(createShellBuilder(sc["bash"] as Record<string, unknown>, "bash"));
+      cb(extend(createShellBuilder(sc["bash"] as Record<string, unknown>, "bash"), "shell", this));
       return this;
     },
 
     powershell(cb: Function) {
       const sc = (this["shellConfigs"] || {}) as Record<string, unknown>;
       sc["powershell"] ??= { env: {}, aliases: {}, scripts: [], completions: null, functions: {} };
-      cb(createShellBuilder(sc["powershell"] as Record<string, unknown>, "powershell"));
+      cb(extend(createShellBuilder(sc["powershell"] as Record<string, unknown>, "powershell"), "shell", this));
       return this;
     },
 
@@ -1108,6 +1145,7 @@ export function defineTool(callback: AsyncConfigureTool): unknown {
     _version: "latest",
   };
   Object.assign(builder, builderMethods);
+  extend(builder, "installer", builder);
 
   const install = createInstall(builder);
 

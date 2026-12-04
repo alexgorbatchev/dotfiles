@@ -1321,14 +1321,43 @@ export interface IBinaryOptions {
   shim?: boolean;
 }
 
-export type ShellCallback = (shell: IShellConfigurator) => void;
-export type PlatformCallback = (install: IPlatformInstallFunction) => void;
-export type ArchCallback = (install: IPlatformInstallFunction) => void;
+/** A plugin receives configuration-time context. Hooks receive their own execution context. */
+export interface IInstallerPluginContext {
+  installer: IPlatformConfigBuilder;
+  tool: IToolConfigContext;
+  source: { repo?: string };
+}
+export interface IShellPluginContext {
+  shell: IShellConfigurator;
+  tool: IToolConfigContext;
+}
+export interface IProjectPlugin {
+  installer?: Record<string, (context: IInstallerPluginContext, ...args: never[]) => undefined>;
+  shell?: Record<string, (context: IShellPluginContext, ...args: never[]) => undefined>;
+}
+type MethodArgs<F> = F extends (context: never, ...args: infer A) => unknown ? A : never;
+type ToolBuilder<P extends IProjectPlugin> = IToolConfigBuilder<P> & {
+  [K in keyof P["installer"]]: (...args: MethodArgs<NonNullable<P["installer"]>[K]>) => ToolBuilder<P>;
+};
+type PlatformBuilder<P extends IProjectPlugin> = IPlatformConfigBuilder<P> & {
+  [K in keyof P["installer"]]: (...args: MethodArgs<NonNullable<P["installer"]>[K]>) => PlatformBuilder<P>;
+};
+type ShellBuilder<P extends IProjectPlugin, F extends string = never> = IShellConfigurator<F, P> & {
+  [K in keyof P["shell"]]: (...args: MethodArgs<NonNullable<P["shell"]>[K]>) => ShellBuilder<P, F>;
+};
+export interface IPluginProject<P extends IProjectPlugin = {}> {
+  (ctx: IConfigContext): ReturnType<ConfigFactory>;
+  use<Q extends IProjectPlugin>(plugin: Q): IPluginProject<P & Q>;
+  defineTool(callback: (install: IInstallFunction<P>, ctx: IToolConfigContext) => unknown): unknown;
+}
+export type ShellCallback<P extends IProjectPlugin = {}> = (shell: ShellBuilder<P>) => void;
+export type PlatformCallback<P extends IProjectPlugin = {}> = (install: IPlatformInstallFunction<P>) => void;
+export type ArchCallback<P extends IProjectPlugin = {}> = (install: IPlatformInstallFunction<P>) => void;
 
 /**
  * Fluent configurator used inside shell callbacks (zsh, bash, powershell) to specify environment scripts.
  */
-export interface IShellConfigurator<KnownFunctions extends string = never> {
+export interface IShellConfigurator<KnownFunctions extends string = never, P extends IProjectPlugin = {}> {
   /**
    * Sets environment variables for the shell.
    *
@@ -1363,7 +1392,7 @@ export interface IShellConfigurator<KnownFunctions extends string = never> {
   /**
    * Declares native shell functions.
    */
-  functions<K extends string>(values: Record<K, string>): IShellConfigurator<KnownFunctions | K>;
+  functions<K extends string>(values: Record<K, string>): ShellBuilder<P, KnownFunctions | K>;
   /**
    * Appends a path value to the PATH environment variable.
    */
@@ -1529,7 +1558,7 @@ export type HookHandler = (context: IHookContext) => Promise<unknown> | unknown;
 /**
  * Fluent builder interface for configuring a tool installation and environment.
  */
-export interface IToolConfigBuilder {
+export interface IToolConfigBuilder<P extends IProjectPlugin = {}> {
   /**
    * Defines a binary that this tool provides.
    */
@@ -1597,28 +1626,28 @@ export interface IToolConfigBuilder {
   /**
    * Configures shell settings across all supported shells (zsh, bash, powershell).
    */
-  shell(cb: ShellCallback): this;
+  shell(cb: ShellCallback<P>): this;
   /**
    * Configures zsh specific settings.
    */
-  zsh(cb: ShellCallback): this;
+  zsh(cb: ShellCallback<P>): this;
   /**
    * Configures bash specific settings.
    */
-  bash(cb: ShellCallback): this;
+  bash(cb: ShellCallback<P>): this;
   /**
    * Configures powershell specific settings.
    */
-  powershell(cb: ShellCallback): this;
+  powershell(cb: ShellCallback<P>): this;
   /**
    * Configures platform specific installer methods.
    */
-  platform(plat: Platform, cb: PlatformCallback): this;
-  platform(plat: Platform, arc: Architecture, cb: PlatformCallback): this;
+  platform(plat: Platform, cb: PlatformCallback<P>): this;
+  platform(plat: Platform, arc: Architecture, cb: PlatformCallback<P>): this;
   /**
    * Configures architecture specific installer methods.
    */
-  arch(arc: Architecture, cb: ArchCallback): this;
+  arch(arc: Architecture, cb: ArchCallback<P>): this;
   /**
    * Registers a `before-install` lifecycle hook.
    */
@@ -1644,7 +1673,7 @@ export interface IToolConfigBuilder {
 /**
  * Fluent builder interface for platform-specific configurations.
  */
-export interface IPlatformConfigBuilder {
+export interface IPlatformConfigBuilder<P extends IProjectPlugin = {}> {
   /**
    * Defines a binary that this tool provides on this platform.
    */
@@ -1712,19 +1741,19 @@ export interface IPlatformConfigBuilder {
   /**
    * Configures shell settings across all supported shells (zsh, bash, powershell) on this platform.
    */
-  shell(cb: ShellCallback): this;
+  shell(cb: ShellCallback<P>): this;
   /**
    * Configures Zsh shell initialization on this platform.
    */
-  zsh(cb: ShellCallback): this;
+  zsh(cb: ShellCallback<P>): this;
   /**
    * Configures Bash shell initialization on this platform.
    */
-  bash(cb: ShellCallback): this;
+  bash(cb: ShellCallback<P>): this;
   /**
    * Configures PowerShell initialization on this platform.
    */
-  powershell(cb: ShellCallback): this;
+  powershell(cb: ShellCallback<P>): this;
   /**
    * Registers a `before-install` lifecycle hook on this platform.
    */
@@ -1750,29 +1779,29 @@ export interface IPlatformConfigBuilder {
 /**
  * Crystal-clear installer method loader with generic type-safety.
  */
-export interface IInstallFunction {
+export interface IInstallFunction<P extends IProjectPlugin = {}> {
   /**
    * Dynamically loads an installer method by name.
    */
-  <M extends InstallMethod>(method: M, params?: IInstallParamsRegistry[M]): IToolConfigBuilder;
+  <M extends InstallMethod>(method: M, params?: IInstallParamsRegistry[M]): ToolBuilder<P>;
   /**
    * Configures a tool without a specific installer plugin.
    */
-  (): IToolConfigBuilder;
+  (): ToolBuilder<P>;
 }
 
 /**
  * Platform-specific installer method loader.
  */
-export interface IPlatformInstallFunction {
+export interface IPlatformInstallFunction<P extends IProjectPlugin = {}> {
   /**
    * Dynamically loads a platform installer method by name.
    */
-  <M extends InstallMethod>(method: M, params?: IInstallParamsRegistry[M]): IPlatformConfigBuilder;
+  <M extends InstallMethod>(method: M, params?: IInstallParamsRegistry[M]): PlatformBuilder<P>;
   /**
    * Configures a tool on this platform without a specific installer plugin.
    */
-  (): IPlatformConfigBuilder;
+  (): PlatformBuilder<P>;
 }
 
 export type ConfigFactory = (ctx: IConfigContext) => IProjectConfig | Promise<IProjectConfig>;

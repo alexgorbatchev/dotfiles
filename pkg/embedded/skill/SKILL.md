@@ -4,12 +4,12 @@ description: >-
   .tool.ts configuration files, defineTool, install(), dotfiles.config.ts, defineConfig,
   installation methods (github-release, gitea-release, brew, cargo, npm, uv, curl-script, curl-tar, curl-binary, dmg, pkg, manual, zsh-plugin, apt, dnf, pacman),
   declarative file management (blocks, templates, ensureDir, symlinks, copies), shell integration (aliases, functions, completions, env, sourceFile),
-  hooks (before-install, after-download, after-extract, after-install),
+  typed project plugins, hooks (before-install, after-download, after-extract, after-install),
   platform overrides, virtual environments, shim generation, local development builds, dotfiles management.
 author: alexgorbatchev
 metadata:
   created_on: 2026-03-04 19:29
-  last_modified: 2026-11-22 14:18
+  last_modified: 2026-12-04 09:42
   status: current
 ---
 
@@ -17,7 +17,7 @@ metadata:
 
 1. Work in `$HOME/.dotfiles` when creating a tool for the user's dotfiles. Read its
    `AGENTS.md`, applicable nested instructions, `dotfiles.config.ts`, and package
-   scripts. Inspect existing definitions and the working diff; preserve unrelated
+   scripts. When the config registers [project plugins](references/api-reference/project-plugins.md), import its named `defineTool` in tools that use their methods. Inspect existing definitions and the working diff; preserve unrelated
    changes. Clarify an ambiguous tool name or source before editing.
 2. Follow [make-tool.md](references/make-tool.md) and read the canonical reference
    for the selected installer before using its parameters. Verify the tool's official

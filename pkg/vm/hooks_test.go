@@ -1388,3 +1388,64 @@ export default defineTool((install) => {
 		t.Errorf("expected error to mention deliberate failure, got: %v", err)
 	}
 }
+
+func TestProjectPluginHook(t *testing.T) {
+	tool := writeToolFile(t, `
+		import { defineTool } from "./project";
+		export default defineTool(install => install("github-release", {repo: "owner/repo"})
+			.bin("sample").skill().shell(sh => sh.shortcut()).bash(sh => sh.shortcut()));
+	`, HookAfterInstall)
+	project := `
+		import { defineConfig, definePlugin } from "@alexgorbatchev/dotfiles";
+		const plugin = definePlugin({
+			installer: {skill({installer, source, tool}) {
+				installer.hook("after-install", ({fileSystem, version}) =>
+					fileSystem.writeFile("/captured", [source.repo, tool.toolName, version].join(" ")));
+			}},
+			shell: {shortcut({shell}) {shell.aliases({s: "sample"})}}
+		});
+		const project = defineConfig(({configFileDir}) => ({paths: {dotfilesDir: configFileDir, toolConfigsDir: configFileDir}})).use(plugin);
+		export const defineTool = project.defineTool;
+		export default project;
+	`
+	configPath := filepath.Join(filepath.Dir(tool.ConfigFilePath), "project.ts")
+	if err := os.WriteFile(configPath, []byte(project), 0644); err != nil {
+		t.Fatal(err)
+	}
+	projectConfig, tools, _, err := LoadTypeScriptConfig(logger.New(logger.Config{Writer: io.Discard}), fs.NewOSFS(), configPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	loaded := tools["sample"]
+	if loaded == nil || !loaded.HasHook(HookAfterInstall) {
+		t.Fatalf("missing plugin hook: %+v", loaded)
+	}
+	for _, shell := range []*config.ShellTypeConfig{loaded.ShellConfigs.Bash, loaded.ShellConfigs.Zsh, loaded.ShellConfigs.Powershell} {
+		if shell == nil || shell.Aliases["s"] != "sample" {
+			t.Fatalf("missing plugin alias: %+v", shell)
+		}
+	}
+	got := runHookCapturingFile(t, loaded, projectConfig, HookAfterInstall, HookContext{Version: "1.0"})
+	if got != "owner/repo sample 1.0" {
+		t.Fatalf("plugin hook captured %q", got)
+	}
+}
+
+func TestPluginNameConflicts(t *testing.T) {
+	for _, tt := range []struct{ group, name, setup string }{
+		{"installer", "bin", "install('manual')"},
+		{"shell", "aliases", "install('manual').shell(() => {})"},
+		{"installer", "custom", "install('manual')"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			source := fmt.Sprintf(`import { defineConfig } from "@alexgorbatchev/dotfiles";
+				const plugin = { %s: { %s() {} } };
+				const project = defineConfig(() => ({})).use(plugin).use(plugin);
+				export default project.defineTool(install => %s);`, tt.group, tt.name, tt.setup)
+			_, err := loadToolSource(t, source)
+			if err == nil || !strings.Contains(err.Error(), "Conflicting "+tt.group+" plugin method: "+tt.name) {
+				t.Fatalf("unexpected collision result: %v", err)
+			}
+		})
+	}
+}
