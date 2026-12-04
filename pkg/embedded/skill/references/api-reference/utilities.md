@@ -42,6 +42,13 @@ failure: it resolves to `false`. It still rejects when it cannot tell, for insta
 the parent directory cannot be read. Use it to guard a `readFile` or `readdir` whose path
 is genuinely optional.
 
+During lifecycle hooks, Dotfiles records files, directories and links the tool creates
+outside its installation workspace. Uninstall and orphan cleanup remove matching
+outputs and preserve edited files, changed links and nonempty directories. A
+hook may update its own unchanged output. A whole-file mutation of a user-owned
+or another tool's path fails. Use the hook workspace for temporary files. The
+source of a hook copy may be deleted after the copy succeeds.
+
 #### IFileStats
 
 `stat` and `lstat` both resolve to an `IFileStats`:
@@ -82,6 +89,12 @@ the number you can hand straight back to `chmod`.
 ### ctx.replaceInFile
 
 Performs a regex-based replacement within a file. Pre-bound with the context's file system.
+
+A lifecycle hook can patch a user-owned text file. Dotfiles records the changed
+lines and neighboring context in a private local journal. Uninstall and orphan
+cleanup reverse the edit when that context identifies it uniquely. If the edit
+was changed or its location has become ambiguous, Dotfiles leaves the file intact
+and reports the conflict. Edits elsewhere in the file are preserved.
 
 **Key behaviors:**
 

@@ -782,13 +782,6 @@ func (o *Orchestrator) buildHookEnv(tool *config.ToolConfig, projCfg *config.Pro
 	return envSlice
 }
 
-func (o *Orchestrator) runHooks(ctx context.Context, event string, tool *config.ToolConfig, projCfg *config.ProjectConfig, hookCtx vm.HookContext) error {
-	if config.IsDryRunEnabled(ctx) || tool == nil {
-		return nil
-	}
-	return vm.RunHook(ctx, o.logger, o.fs, o.runner, tool, projCfg, event, hookCtx, o.target, vm.WithHookEvaluator(o.evaluator))
-}
-
 func isMountPoint(fsys fs.FS, path string) bool {
 	info, err := fsys.Lstat(path)
 	if err != nil || !info.IsDir() {

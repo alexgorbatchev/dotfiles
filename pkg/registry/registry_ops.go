@@ -124,6 +124,9 @@ func foldFileStates(ops []*FileOperationRecord) []*FileState {
 			keyPath = filepath.Join(uHome, keyPath[1:])
 		}
 
+		if op.OperationType == TextEditOperation {
+			continue
+		}
 		if op.OperationType == "rm" {
 			delete(fileStates, keyPath)
 			delete(fileStates, op.FilePath)
@@ -223,6 +226,9 @@ func (r *Registry) GetFileState(ctx context.Context, filePath string) (*FileStat
 	var state *FileState
 	for i := len(ops) - 1; i >= 0; i-- {
 		op := ops[i]
+		if op.OperationType == TextEditOperation {
+			continue
+		}
 		if op.OperationType == "rm" {
 			state = nil
 			continue
@@ -245,6 +251,9 @@ func (r *Registry) GetRegisteredTools(ctx context.Context) ([]string, error) {
 
 	latestOperationByFilePath := make(map[string]*FileOperationRecord)
 	for _, op := range ops {
+		if op.OperationType == TextEditOperation {
+			continue
+		}
 		if _, exists := latestOperationByFilePath[op.FilePath]; !exists {
 			latestOperationByFilePath[op.FilePath] = op
 		}
@@ -383,17 +392,34 @@ func (r *Registry) RecordFileOperation(ctx context.Context, tx *sql.Tx, record *
 	return nil
 }
 
-// RenameFileOperationPrefix updates file_path in file_operations when a directory is renamed.
-func (r *Registry) RenameFileOperationPrefix(ctx context.Context, tx *sql.Tx, oldPrefix, newPrefix string) error {
+// RenameFileOperationPrefix moves a tool's operation records with a renamed path.
+func (r *Registry) RenameFileOperationPrefix(ctx context.Context, tx *sql.Tx, toolName, oldPrefix, newPrefix string) error {
 	if tx == nil {
 		return ErrTransactionRequired
 	}
 
-	query := "UPDATE file_operations SET file_path = ? || SUBSTR(file_path, LENGTH(?) + 1) WHERE file_path = ? OR file_path LIKE ? || '/%';"
-	_, err := tx.ExecContext(ctx, query, newPrefix, oldPrefix, oldPrefix, oldPrefix)
+	query := `UPDATE file_operations
+		SET file_path = ? || SUBSTR(file_path, LENGTH(?) + 1)
+		WHERE tool_name = ? AND (file_path = ? OR SUBSTR(file_path, 1, LENGTH(?) + 1) = ? || '/')`
+	_, err := tx.ExecContext(ctx, query, newPrefix, oldPrefix, toolName, oldPrefix, oldPrefix, oldPrefix)
 	if err != nil {
 		return fmt.Errorf("updating file operation paths: %w", err)
 	}
 
+	return nil
+}
+
+// TextEditOperation identifies a shared-file edit that carries no ownership of the file.
+const TextEditOperation = "text-edit"
+
+// ClearTextEdit retires one shared-file edit after it has been handled.
+func (r *Registry) ClearTextEdit(ctx context.Context, tx *sql.Tx, id int64) error {
+	if tx == nil {
+		return ErrTransactionRequired
+	}
+	_, err := tx.ExecContext(ctx, "DELETE FROM file_operations WHERE id = ? AND operation_type = ?", id, TextEditOperation)
+	if err != nil {
+		return fmt.Errorf("clearing shared file edit: %w", err)
+	}
 	return nil
 }

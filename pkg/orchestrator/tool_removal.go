@@ -12,6 +12,7 @@ import (
 
 	"github.com/alexgorbatchev/dotfiles/pkg/config"
 	"github.com/alexgorbatchev/dotfiles/pkg/drift"
+	"github.com/alexgorbatchev/dotfiles/pkg/fs"
 	"github.com/alexgorbatchev/dotfiles/pkg/logger"
 	"github.com/alexgorbatchev/dotfiles/pkg/registry"
 	"github.com/alexgorbatchev/dotfiles/pkg/toolbatch"
@@ -217,6 +218,14 @@ func (o *Orchestrator) toolsWithRecordedArtifacts(ctx context.Context) ([]string
 		names[st.ToolName] = true
 	}
 
+	edits, err := o.reg.GetFileOperations(ctx, registry.FileOperationFilter{OperationType: registry.TextEditOperation})
+	if err != nil {
+		return nil, fmt.Errorf("reading recorded edits: %w", err)
+	}
+	for _, edit := range edits {
+		names[edit.ToolName] = true
+	}
+
 	// Several tools can hold blocks in one file, and the file's state names only the
 	// last of them, so every block is asked about by its own identity.
 	blocks, err := o.reg.GetFileOperations(ctx, registry.FileOperationFilter{OperationType: "block"})
@@ -279,6 +288,12 @@ func (o *Orchestrator) removeToolArtifacts(ctx context.Context, toolName string,
 // removeToolArtifactsKeepingReceipt cleans independent artifacts after an external
 // removal failed. The installation identity stays available for a later retry.
 func (o *Orchestrator) removeToolArtifactsKeepingReceipt(ctx context.Context, toolName string, projCfg *config.ProjectConfig) error {
+	return o.withHookFileLock(ctx, projCfg, func(ctx context.Context) error {
+		return o.removeLockedArtifacts(ctx, toolName, projCfg)
+	})
+}
+
+func (o *Orchestrator) removeLockedArtifacts(ctx context.Context, toolName string, projCfg *config.ProjectConfig) error {
 	if toolName == "" || toolName == "." || toolName == ".." || filepath.Base(toolName) != toolName {
 		return fmt.Errorf("refusing to remove the artifacts of a tool named %q", toolName)
 	}
@@ -304,6 +319,10 @@ func (o *Orchestrator) removeToolArtifactsKeepingReceipt(ctx context.Context, to
 
 	if o.reg == nil {
 		return errors.Join(errs...)
+	}
+
+	if err := o.revertHookTextEdits(ctx, toolName, projCfg); err != nil {
+		errs = append(errs, err)
 	}
 
 	if err := o.cleanupStaleBlocks(ctx, &config.ToolConfig{Name: toolName}, projCfg); err != nil {
@@ -385,6 +404,26 @@ func (o *Orchestrator) removeInstallDir(ctx context.Context, toolName, dir strin
 // the path is gone, was removed, or is no longer the tool's.
 func (o *Orchestrator) removeRecordedPath(ctx context.Context, toolName string, st *registry.FileState, projCfg *config.ProjectConfig) error {
 	path := st.FilePath
+	if st.FileType == fs.ToolFileType || st.FileType == fs.ToolDirectoryType || st.FileType == fs.ToolSymlinkType {
+		info, err := fs.InspectMutationPath(o.fs, path)
+		if err != nil || info == nil {
+			return err
+		}
+		if st.FileType == fs.ToolFileType {
+			if !info.Mode().IsRegular() || st.ContentHash == nil {
+				o.leaveInPlace(toolName, projCfg, path, "the hook output can no longer be verified")
+				return nil
+			}
+			data, err := o.fs.ReadFile(path)
+			if err != nil {
+				return err
+			}
+			if fs.HashContent(data) != *st.ContentHash {
+				o.leaveInPlace(toolName, projCfg, path, "the hook output has been edited")
+				return nil
+			}
+		}
+	}
 	info, err := o.fs.Lstat(path)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
@@ -404,9 +443,9 @@ func (o *Orchestrator) removeRecordedPath(ctx context.Context, toolName string, 
 	}
 
 	isLink := info.Mode()&os.ModeSymlink != 0
-	wasDir := st.LastOperation == "mkdir" || st.FileType == "directory"
+	wasDir := st.LastOperation == "mkdir" || st.FileType == "directory" || st.FileType == fs.ToolDirectoryType
 	switch {
-	case st.LastOperation == "symlink":
+	case st.LastOperation == "symlink" || st.FileType == fs.ToolSymlinkType:
 		return o.removeRecordedSymlink(toolName, st, isLink, projCfg)
 	case info.IsDir() && !wasDir:
 		o.leaveInPlace(toolName, projCfg, path, "it is a directory now, not the file dotfiles wrote")

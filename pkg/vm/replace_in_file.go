@@ -166,8 +166,16 @@ func runReplaceInFile(vm *goja.Runtime, fsys fs.FS, log *logger.Logger, toolName
 		return false, nil
 	}
 
-	if err := fsys.WriteFile(path, []byte(updated), 0644); err != nil {
-		return false, fmt.Errorf("writing %q: %w", path, err)
+	var writeErr error
+	if editor, ok := fsys.(interface {
+		WriteTextEdit(path, before, after string) error
+	}); ok {
+		writeErr = editor.WriteTextEdit(path, original, updated)
+	} else {
+		writeErr = fsys.WriteFile(path, []byte(updated), 0644)
+	}
+	if writeErr != nil {
+		return false, fmt.Errorf("writing %q: %w", path, writeErr)
 	}
 	return true, nil
 }

@@ -147,17 +147,23 @@ func (t *TrackedFileSystem) RecordExistingFile(path string) error {
 	if t.tx == nil || t.reg == nil {
 		return nil
 	}
-	details := operationDetails{opType: "writeFile", path: path}
-	if info, err := t.fs.Lstat(path); err == nil {
-		size := info.Size()
-		details.sizeBytes = &size
-		perm := registry.Permission(fmt.Sprintf("0%o", info.Mode().Perm()))
-		details.permissions = &perm
+	info, err := t.fs.Lstat(path)
+	if err != nil {
+		return err
 	}
-	if data, err := t.fs.ReadFile(path); err == nil {
-		details.contentHash = ptrTo(HashContent(data))
+	if !info.Mode().IsRegular() {
+		return fmt.Errorf("cannot record %q as a regular file", path)
 	}
-	return t.recordOperation(details)
+	data, err := t.fs.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	size := info.Size()
+	perm := registry.Permission(fmt.Sprintf("0%o", info.Mode().Perm()))
+	return t.recordOperation(operationDetails{
+		opType: "writeFile", path: path, sizeBytes: &size, permissions: &perm,
+		contentHash: ptrTo(HashContent(data)),
+	})
 }
 
 // operationDetails is what one recorded operation says about itself beyond the tool
@@ -440,7 +446,9 @@ func (t *TrackedFileSystem) Rename(oldname, newname string) error {
 		return err
 	}
 	if t.tx != nil && t.reg != nil {
-		_ = t.reg.RenameFileOperationPrefix(t.ctx, t.tx, oldname, newname)
+		if err := t.reg.RenameFileOperationPrefix(t.ctx, t.tx, t.toolName, oldname, newname); err != nil {
+			return fmt.Errorf("recording rename from %q to %q: %w", oldname, newname, err)
+		}
 	}
 	return t.recordOperation(operationDetails{opType: "rename", path: newname, targetPath: &oldname})
 }
@@ -584,29 +592,7 @@ func (t *TrackedFileSystem) CopyFile(src, dest string) error {
 	if t.tx == nil || t.reg == nil {
 		return nil
 	}
-	var sizeBytes *int64
-	var permVal *registry.Permission
-	info, err := t.fs.Lstat(dest)
-	if err == nil {
-		sz := info.Size()
-		sizeBytes = &sz
-		p := registry.Permission(fmt.Sprintf("0%o", info.Mode().Perm()))
-		permVal = &p
-	}
-	// Hashed from what actually landed at the destination rather than from the
-	// source, so the recorded base is the bytes a later run will be comparing.
-	var contentHash *string
-	if data, err := t.fs.ReadFile(dest); err == nil {
-		contentHash = ptrTo(HashContent(data))
-	}
-	return t.recordOperation(operationDetails{
-		opType:      "writeFile",
-		path:        dest,
-		targetPath:  &src,
-		sizeBytes:   sizeBytes,
-		permissions: permVal,
-		contentHash: contentHash,
-	})
+	return t.WithSourcePath(src).RecordExistingFile(dest)
 }
 
 // OperationID returns the current operation ID.

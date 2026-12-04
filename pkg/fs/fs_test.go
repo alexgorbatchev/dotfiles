@@ -2123,3 +2123,307 @@ func TestDryRunFSContentWritesFollowHostSymlinks(t *testing.T) {
 		})
 	}
 }
+
+func TestToolMutationsOwnership(t *testing.T) {
+	ctx := context.Background()
+	conn, err := db.NewConnection(ctx, ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = conn.Close() })
+	reg := registry.NewRegistry(conn)
+	fsys := NewMemFS()
+	root, err := fsys.Abs("tool-mutations")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := fsys.MkdirAll(root, 0755); err != nil {
+		t.Fatal(err)
+	}
+	user := filepath.Join(root, "user")
+	if err := fsys.WriteFile(user, []byte("user data"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	first := NewTrackedFileSystem(fsys, reg, nil, "first").ForToolMutations(ctx)
+	second := NewTrackedFileSystem(fsys, reg, nil, "second").ForToolMutations(ctx)
+	published := filepath.Join(root, "published", "data")
+	if err := first.CopyFile(user, published); err != nil {
+		t.Fatal(err)
+	}
+	record, err := reg.GetFileState(ctx, published)
+	if err != nil || record == nil || record.ToolName != "first" || record.ContentHash == nil {
+		t.Fatalf("incorrect ownership: %#v, %v", record, err)
+	}
+	for name, mutate := range map[string]func() error{
+		"overwrite user data":    func() error { return first.WriteFile(user, []byte("changed"), 0600) },
+		"move user data":         func() error { return first.Rename(user, filepath.Join(root, "new")) },
+		"delete user data":       func() error { return first.RemoveAll(user) },
+		"overwrite another tool": func() error { return second.CopyFile(user, published) },
+		"chmod user data":        func() error { return first.Chmod(user, 0644) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			if err := mutate(); err == nil {
+				t.Fatal("expected external ownership conflict")
+			}
+		})
+	}
+	if data, err := fsys.ReadFile(user); err != nil || string(data) != "user data" {
+		t.Fatalf("user data was modified: %q, %v", data, err)
+	}
+	moved := filepath.Join(root, "published", "moved")
+	if err := first.Rename(published, moved); err != nil {
+		t.Fatal(err)
+	}
+	if state, err := reg.GetFileState(ctx, published); err != nil || state != nil {
+		t.Fatalf("rename retained the old state: %#v, %v", state, err)
+	}
+	if err := first.RemoveAll(filepath.Dir(moved)); err != nil {
+		t.Fatal(err)
+	}
+	if state, err := reg.GetFileState(ctx, moved); err != nil || state != nil {
+		t.Fatalf("remove retained the active state: %#v, %v", state, err)
+	}
+}
+
+func TestToolMutationsMoveWorkspaceTree(t *testing.T) {
+	ctx := context.Background()
+	conn, err := db.NewConnection(ctx, ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = conn.Close() })
+	reg := registry.NewRegistry(conn)
+	fsys := NewMemFS()
+	stage, err := fsys.Abs("stage")
+	if err != nil {
+		t.Fatal(err)
+	}
+	published := filepath.Join(filepath.Dir(stage), "published")
+	scoped := NewTrackedFileSystem(fsys, reg, nil, "tool").ForToolMutations(ctx, stage)
+	for range 2 {
+		source := filepath.Join(stage, "tree")
+		if err := scoped.RemoveAll(source); err != nil {
+			t.Fatal(err)
+		}
+		if err := scoped.MkdirAll(source, 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := scoped.WriteFile(filepath.Join(source, "payload"), []byte("data"), 0644); err != nil {
+			t.Fatal(err)
+		}
+		if err := scoped.Symlink("payload", filepath.Join(source, "link")); err != nil {
+			t.Fatal(err)
+		}
+		if err := scoped.Rename(source, published); err != nil {
+			t.Fatal(err)
+		}
+		for path, kind := range map[string]string{
+			published:                           ToolDirectoryType,
+			filepath.Join(published, "payload"): ToolFileType,
+			filepath.Join(published, "link"):    ToolSymlinkType,
+		} {
+			state, err := reg.GetFileState(ctx, path)
+			if err != nil || state == nil || state.ToolName != "tool" || state.FileType != kind {
+				t.Fatalf("incorrect ownership at %q: %#v, %v", path, state, err)
+			}
+		}
+		if err := scoped.Rename(published, source); err != nil {
+			t.Fatal(err)
+		}
+		if state, err := reg.GetFileState(ctx, published); err != nil || state != nil {
+			t.Fatalf("published directory after moving it back: %#v, %v", state, err)
+		}
+	}
+}
+
+func TestToolMutationsProtectLinksAndUserChildren(t *testing.T) {
+	ctx := context.Background()
+	conn, err := db.NewConnection(ctx, ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = conn.Close() })
+	reg := registry.NewRegistry(conn)
+	fsys := NewMemFS()
+	root, err := fsys.Abs("managed-tree")
+	if err != nil {
+		t.Fatal(err)
+	}
+	locks := 0
+	tracked := NewTrackedFileSystem(fsys, reg, nil, "tool").ForToolMutations(ctx, "").WithLock(func(action func() error) error {
+		locks++
+		return action()
+	})
+	if err := tracked.MkdirAll(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := tracked.Chmod(root, 0755); err != nil {
+		t.Fatal(err)
+	}
+	local := filepath.Join(root, "local")
+	if err := fsys.WriteFile(local, []byte("personal"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(root, "link")
+	if err := tracked.Symlink(root, link); err != nil {
+		t.Fatal(err)
+	}
+	for name, mutate := range map[string]func() error{
+		"follow link":                          func() error { return tracked.WriteFile(filepath.Join(link, "local"), nil, 0600) },
+		"chmod link":                           func() error { return tracked.Chmod(link, 0600) },
+		"mkdir over link":                      func() error { return tracked.MkdirAll(link, 0755) },
+		"remove tree containing personal file": func() error { return tracked.RemoveAll(root) },
+		"move tree containing personal file":   func() error { return tracked.Rename(root, filepath.Join(root, "elsewhere")) },
+		"copy into linked directory":           func() error { return tracked.CopyFile(local, filepath.Join(link, "copy")) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			if err := mutate(); err == nil {
+				t.Fatal("expected unsafe path to be rejected")
+			}
+		})
+	}
+	if got, err := fsys.ReadFile(local); err != nil || string(got) != "personal" {
+		t.Fatalf("personal file changed: %q, %v", got, err)
+	}
+	if err := tracked.Rename(link, link); err != nil {
+		t.Fatal(err)
+	}
+	if err := tracked.Rename(link, root); err == nil {
+		t.Fatal("moving a symlink onto a directory should fail")
+	}
+	if err := tracked.Remove(link); err != nil {
+		t.Fatal(err)
+	}
+	if err := tracked.Rename(link, filepath.Join(root, "missing")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("renaming an absent file: %v", err)
+	}
+	if locks != 13 {
+		t.Fatalf("mutations acquired the lock %d times, want 13", locks)
+	}
+}
+
+type renameFaultFS struct{ FS }
+
+func (renameFaultFS) Rename(string, string) error { return os.ErrPermission }
+
+func TestToolMutationsRequireRegistryForExternalWrite(t *testing.T) {
+	ctx := context.Background()
+	fsys := NewMemFS()
+	root, err := fsys.Abs("scratch")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := fsys.MkdirAll(root, 0755); err != nil {
+		t.Fatal(err)
+	}
+	tracked := NewTrackedFileSystem(fsys, nil, nil, "tool").ForToolMutations(ctx, root)
+	cache := filepath.Join(root, "cache")
+	if err := tracked.WriteFileUnderLock(cache, []byte("scratch"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	moved := filepath.Join(root, "renamed-cache")
+	if err := tracked.Rename(cache, moved); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := fsys.ReadFile(moved); err != nil || string(got) != "scratch" {
+		t.Fatalf("scratch rename did not preserve bytes: %q, %v", got, err)
+	}
+	destination := filepath.Join(filepath.Dir(root), "external")
+	if err := tracked.WriteFile(destination, []byte("untracked"), 0600); err == nil {
+		t.Fatal("external write succeeded without a registry")
+	}
+	if _, err := tracked.Create(destination); !errors.Is(err, errors.ErrUnsupported) {
+		t.Fatalf("an untracked stream could create a file: %v", err)
+	}
+	if _, err := tracked.OpenFile(destination, os.O_CREATE|os.O_WRONLY, 0600); !errors.Is(err, errors.ErrUnsupported) {
+		t.Fatalf("an untracked stream could open a file for writing: %v", err)
+	}
+	if err := tracked.Link(moved, destination); !errors.Is(err, errors.ErrUnsupported) {
+		t.Fatalf("a caller could create an untracked hardlink: %v", err)
+	}
+
+	if _, err := fsys.Lstat(destination); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("external write left a file: %v", err)
+	}
+	if err := ReplaceToolText(renameFaultFS{fsys}, destination, []byte("data"), 0600); !errors.Is(err, os.ErrPermission) {
+		t.Fatalf("atomic replacement lost the rename error: %v", err)
+	}
+	if entries, err := fsys.ReadDir(filepath.Dir(root)); err != nil || len(entries) != 1 || entries[0] != "scratch" {
+		t.Fatalf("failed replacement did not clean up its temporary file: %v, %v", entries, err)
+	}
+}
+
+func TestToolMutationsRecoversFromRegistryFailure(t *testing.T) {
+	ctx := context.Background()
+	conn, err := db.NewConnection(ctx, ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = conn.Close() })
+	reg := registry.NewRegistry(conn)
+	fsys := NewMemFS()
+	root, err := fsys.Abs("failed-tool-mutation")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := fsys.MkdirAll(root, 0755); err != nil {
+		t.Fatal(err)
+	}
+	managed := NewTrackedFileSystem(fsys, reg, nil, "tool").ForToolMutations(ctx)
+	existing := filepath.Join(root, "existing")
+	created := filepath.Join(root, "created")
+	if err := managed.WriteFile(existing, []byte("before"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(root, "link")
+	if err := managed.Symlink(existing, link); err != nil {
+		t.Fatal(err)
+	}
+	directory := filepath.Join(root, "directory")
+	if err := managed.MkdirAll(directory, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := conn.ExecContext(ctx, `CREATE TRIGGER reject_tool_fs BEFORE INSERT ON file_operations
+		WHEN NEW.tool_name = 'tool' BEGIN SELECT RAISE(ABORT, 'test write failure'); END`); err != nil {
+		t.Fatal(err)
+	}
+	if err := managed.WriteFile(existing, []byte("after"), 0600); err == nil {
+		t.Fatal("expected registry write failure")
+	}
+	if err := managed.WriteFile(created, []byte("new"), 0600); err == nil {
+		t.Fatal("expected registry write failure")
+	}
+	if err := managed.MkdirAll(created, 0700); err == nil {
+		t.Fatal("expected registry failure creating directory")
+	}
+	if err := managed.Rename(existing, created); err == nil {
+		t.Fatal("expected registry failure moving file")
+	}
+	if got, err := fsys.ReadFile(existing); err != nil || string(got) != "before" {
+		t.Fatalf("existing file after rollback: %q, %v", got, err)
+	}
+	if _, err := fsys.Lstat(created); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("untracked output after rollback: %v", err)
+	}
+	if err := managed.Remove(link); err == nil {
+		t.Fatal("expected registry failure deleting a symlink")
+	}
+	if target, err := fsys.Readlink(link); err != nil || target != existing {
+		t.Fatalf("symlink after rollback: %q, %v", target, err)
+	}
+	if err := managed.Remove(directory); err == nil {
+		t.Fatal("expected registry failure deleting a directory")
+	}
+	if info, err := fsys.Stat(directory); err != nil || !info.IsDir() || info.Mode().Perm() != 0700 {
+		t.Fatalf("directory after rollback: %v, %v", info, err)
+	}
+	if _, err := conn.ExecContext(ctx, "DROP TRIGGER reject_tool_fs"); err != nil {
+		t.Fatal(err)
+	}
+	if err := managed.WriteFile(created, []byte("retried"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if state, err := reg.GetFileState(ctx, created); err != nil || state == nil || state.ToolName != "tool" {
+		t.Fatalf("retry did not record the output: %#v, %v", state, err)
+	}
+}

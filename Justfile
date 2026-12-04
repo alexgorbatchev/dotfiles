@@ -61,6 +61,7 @@ test-build:
 lint:
     @unformatted="$(gofmt -l cmd pkg scripts tests)"; if [ -n "$unformatted" ]; then echo "gofmt needed:"; echo "$unformatted"; exit 1; fi
     go vet ./...
+    go test ./pkg/orchestrator -run '^TestTrackedHookBoundary$'
     bun --bun oxfmt --check .
     cd test-project && ../node_modules/.bin/dprint check --config .dprint.json .
     bun --bun oxlint .

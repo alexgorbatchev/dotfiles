@@ -214,43 +214,38 @@ func TestGetFileStatesForBlock(t *testing.T) {
 func TestRenameFileOperationPrefix(t *testing.T) {
 	_, reg := setupTestDB(t)
 	ctx := context.Background()
-
-	recordOps(t, reg,
-		&FileOperationRecord{
-			ToolName:      "test",
-			OperationType: "writeFile",
-			FilePath:      "/old/prefix/file1.txt",
-			FileType:      "file",
-			CreatedAt:     100,
-			OperationID:   "op1",
-		},
-		&FileOperationRecord{
-			ToolName:      "test",
-			OperationType: "writeFile",
-			FilePath:      "/old/prefix/sub/file2.txt",
-			FileType:      "file",
-			CreatedAt:     101,
-			OperationID:   "op2",
-		},
-	)
+	tests := []struct {
+		tool string
+		path string
+		want string
+	}{
+		{"test", "/old/pre_fix", "/new/prefix"},
+		{"test", "/old/pre_fix/sub/file.txt", "/new/prefix/sub/file.txt"},
+		{"test", "/old/preXfix/file.txt", "/old/preXfix/file.txt"},
+		{"test", "/old/pre_fix-extra/file.txt", "/old/pre_fix-extra/file.txt"},
+		{"other", "/old/pre_fix/other.txt", "/old/pre_fix/other.txt"},
+	}
+	for _, test := range tests {
+		recordOps(t, reg, &FileOperationRecord{
+			ToolName: test.tool, OperationType: "writeFile", FilePath: test.path,
+			FileType: "file", CreatedAt: 100, OperationID: "rename-test",
+		})
+	}
 
 	err := reg.WithTx(ctx, func(tx *sql.Tx) error {
-		return reg.RenameFileOperationPrefix(ctx, tx, "/old/prefix", "/new/prefix")
+		return reg.RenameFileOperationPrefix(ctx, tx, "test", "/old/pre_fix", "/new/prefix")
 	})
 	if err != nil {
 		t.Fatalf("RenameFileOperationPrefix failed: %v", err)
 	}
 
-	ops, err := reg.GetFileOperations(ctx, FileOperationFilter{})
-	if err != nil {
-		t.Fatalf("reading ops: %v", err)
-	}
-	if len(ops) != 2 {
-		t.Fatalf("expected 2 ops, got %d", len(ops))
-	}
-	for _, op := range ops {
-		if op.FilePath[:11] != "/new/prefix" {
-			t.Errorf("expected new prefix /new/prefix, got %s", op.FilePath)
+	for _, test := range tests {
+		ops, err := reg.GetFileOperations(ctx, FileOperationFilter{ToolName: test.tool, FilePath: test.want})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(ops) == 0 {
+			t.Errorf("missing record for %s at %s", test.tool, test.want)
 		}
 	}
 }
