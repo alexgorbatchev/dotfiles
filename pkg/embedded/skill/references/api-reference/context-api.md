@@ -11,8 +11,7 @@ The `ctx` parameter in `defineTool` provides access to tool and project informat
 | `ctx.currentDir`    | Tool's stable `current` directory (after install) |
 | `ctx.projectConfig` | Full project configuration                        |
 | `ctx.systemInfo`    | Description of the target machine                 |
-| `ctx.fs`            | File operations                                   |
-| `ctx.replaceInFile` | Replace text in files using regex patterns        |
+| `ctx.fs`            | Read-only file operations                         |
 | `ctx.resolve`       | Resolve glob pattern to a single path             |
 | `ctx.log`           | Logger for user-facing output                     |
 
@@ -114,16 +113,15 @@ export default defineTool((install, ctx) =>
 
 ### Utilities on the Context
 
-`ctx.fs`, `ctx.replaceInFile`, `ctx.resolve` and `ctx.log` are documented in full, with
-parameters and worked examples, in [utilities.md](utilities.md) -- the file system
-methods under [ctx.fs](utilities.md#ctxfs). In short:
+See [Utilities](utilities.md) for context methods. Use the hook's own context when
+modifying a file:
 
 ```typescript
 export default defineTool((install, ctx) =>
   install("github-release", { repo: "owner/tool" })
     .bin("tool")
-    .hook("after-install", async ({ installedDir }) => {
-      await ctx.replaceInFile(`${installedDir}/config.toml`, /theme = ".*"/, 'theme = "dark"');
+    .hook("after-install", async ({ installedDir, replaceInFile }) => {
+      await replaceInFile(`${installedDir}/config.toml`, /theme = ".*"/, 'theme = "dark"');
       const versionDir = ctx.resolve("tool-*-x86_64-*");
       ctx.log.info(`Configured ${versionDir}`);
     }),

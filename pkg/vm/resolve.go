@@ -6,7 +6,6 @@ import (
 	"fmt"
 
 	"github.com/alexgorbatchev/dotfiles/pkg/config"
-	"github.com/alexgorbatchev/dotfiles/pkg/exec"
 	"github.com/alexgorbatchev/dotfiles/pkg/fs"
 	"github.com/alexgorbatchev/dotfiles/pkg/logger"
 )
@@ -21,7 +20,6 @@ import (
 type ResolveRequest struct {
 	Log       *logger.Logger
 	FS        fs.FS
-	Runner    exec.CommandRunner
 	Tool      *config.ToolConfig
 	ProjCfg   *config.ProjectConfig
 	Param     string
@@ -83,9 +81,6 @@ func ResolveInstallParam(ctx context.Context, req ResolveRequest) (json.RawMessa
 		if err := RegisterContextBindings(vm, req.Log, req.FS, homeDir); err != nil {
 			return nil, fmt.Errorf("registering context bindings: %w", err)
 		}
-		if err := registerHookShell(ctx, vm, req.Log, req.Runner, nil); err != nil {
-			return nil, fmt.Errorf("registering hook shell: %w", err)
-		}
 
 		configFileDir := ""
 		binariesDir := ""
@@ -134,10 +129,9 @@ func ResolveInstallParam(ctx context.Context, req ResolveRequest) (json.RawMessa
 		return json.RawMessage(value), nil
 	}
 
-	eval, err := evaluateToolFile(ctx, toolFileVM{
+	eval, err := evaluateToolFile(toolFileVM{
 		log:     req.Log,
 		fsys:    req.FS,
-		runner:  req.Runner,
 		tool:    req.Tool,
 		projCfg: req.ProjCfg,
 		target:  req.Target,

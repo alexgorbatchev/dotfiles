@@ -11,7 +11,6 @@ import (
 	"testing"
 
 	"github.com/alexgorbatchev/dotfiles/pkg/config"
-	"github.com/alexgorbatchev/dotfiles/pkg/exec"
 	"github.com/alexgorbatchev/dotfiles/pkg/fs"
 	"github.com/alexgorbatchev/dotfiles/pkg/logger"
 )
@@ -34,7 +33,6 @@ func resolveParam(t *testing.T, tool *config.ToolConfig, param string, extra map
 	value, err := ResolveInstallParam(context.Background(), ResolveRequest{
 		Log:     logger.New(logger.Config{Writer: os.Stderr}),
 		FS:      fs.NewMemFS(),
-		Runner:  exec.NewMockRunner(),
 		Tool:    tool,
 		ProjCfg: hookTestProjectConfig(t),
 		Param:   param,
@@ -63,7 +61,6 @@ func TestResolveInstallParam_ReceivesInstallTimeContext(t *testing.T) {
 	value, err := ResolveInstallParam(context.Background(), ResolveRequest{
 		Log:     logger.New(logger.Config{Writer: os.Stderr}),
 		FS:      fs.NewMemFS(),
-		Runner:  exec.NewMockRunner(),
 		Tool:    tool,
 		ProjCfg: projCfg,
 		Param:   "args",
@@ -129,7 +126,6 @@ func TestResolveInstallParam_FailureIsReported(t *testing.T) {
 	_, err := ResolveInstallParam(context.Background(), ResolveRequest{
 		Log:     logger.New(logger.Config{Writer: os.Stderr}),
 		FS:      fs.NewMemFS(),
-		Runner:  exec.NewMockRunner(),
 		Tool:    tool,
 		ProjCfg: hookTestProjectConfig(t),
 		Param:   "args",
@@ -193,7 +189,6 @@ func TestResolveInstallParam_RejectsWhatItCannotAnswer(t *testing.T) {
 			_, err := ResolveInstallParam(context.Background(), ResolveRequest{
 				Log:     logger.New(logger.Config{Writer: os.Stderr}),
 				FS:      fs.NewMemFS(),
-				Runner:  exec.NewMockRunner(),
 				Tool:    tt.tool,
 				ProjCfg: hookTestProjectConfig(t),
 				Param:   "env",
@@ -275,7 +270,6 @@ export default defineTool((install, ctx) => {
 	value, err := ResolveInstallParam(t.Context(), ResolveRequest{
 		Log:       testLogger,
 		FS:        memFS,
-		Runner:    exec.NewMockRunner(),
 		Tool:      tool,
 		ProjCfg:   projCfg,
 		Param:     "args",
@@ -305,7 +299,6 @@ export default defineTool((install, ctx) => {
 	valFromCtx, err := ResolveInstallParam(ctxWithEval, ResolveRequest{
 		Log:     testLogger,
 		FS:      memFS,
-		Runner:  exec.NewMockRunner(),
 		Tool:    tool,
 		ProjCfg: projCfg,
 		Param:   "args",
@@ -378,7 +371,6 @@ export default defineTool((install) => {
 	_, err = ResolveInstallParam(t.Context(), ResolveRequest{
 		Log:       testLogger,
 		FS:        memFS,
-		Runner:    exec.NewMockRunner(),
 		Tool:      tool,
 		ProjCfg:   projCfg,
 		Param:     "args",
@@ -389,5 +381,79 @@ export default defineTool((install) => {
 	}
 	if !strings.Contains(err.Error(), "deliberate retained resolver failure") {
 		t.Errorf("expected error to mention deliberate failure, got: %v", err)
+	}
+}
+
+func TestInstallResolverFilesystemIsReadOnlyAfterHook(t *testing.T) {
+	tool := resolveTestTool(t, `
+		import { defineTool } from "@alexgorbatchev/dotfiles";
+		let savedWrite;
+		let savedShell;
+		export default defineTool((install) =>
+			install("curl-script", {
+				url: "https://example.test/install.sh",
+				args: async ({ fs, mode }) => {
+					if (mode === "write") await fs.writeFile("/output", "resolver changed this");
+					if (mode === "saved-write") savedWrite("/output", "captured write changed this");
+					if (mode === "saved-shell") savedShell("sample", "should-not-run", "", false, false);
+					return [await fs.readFile("/input")];
+				},
+			}).hook("before-install", async ({ fileSystem }) => {
+				savedWrite = globalThis.fsWriteFile;
+				savedShell = globalThis.shellExec;
+				await fileSystem.writeFile("/output", "hook output");
+			}),
+		);
+	`, "args")
+	tool.InstallParams["hooks"] = []any{"before-install"}
+
+	for _, keepEvaluator := range []bool{false, true} {
+		t.Run(fmt.Sprintf("retained=%t", keepEvaluator), func(t *testing.T) {
+			req := ResolveRequest{
+				Log:     logger.New(logger.Config{Writer: os.Stderr}),
+				FS:      fs.NewMemFS(),
+				Tool:    tool,
+				ProjCfg: hookTestProjectConfig(t),
+				Param:   "args",
+				Context: map[string]any{},
+			}
+			if err := req.FS.WriteFile("/input", []byte("resolver input"), 0644); err != nil {
+				t.Fatal(err)
+			}
+
+			if keepEvaluator {
+				evaluated, err := evaluateToolFile(toolFileVM{fsys: req.FS, tool: tool, projCfg: req.ProjCfg, purpose: "test"})
+				if err != nil {
+					t.Fatal(err)
+				}
+				req.Evaluator = &Evaluator{vm: evaluated.vm, sourceMap: evaluated.sourceMap}
+			}
+
+			err := RunHook(WithEvaluator(t.Context(), req.Evaluator), req.Log, req.FS, nil, tool, req.ProjCfg,
+				"before-install", HookContext{}, req.Target)
+			if err != nil {
+				t.Fatal(err)
+			}
+			value, err := ResolveInstallParam(t.Context(), req)
+			if err != nil || string(value) != `["resolver input"]` {
+				t.Fatalf("resolver read returned %s (%v)", value, err)
+			}
+
+			attempts := map[string]string{"write": "filesystem writes are only available in lifecycle hooks"}
+			if keepEvaluator {
+				attempts["saved-write"] = attempts["write"]
+				attempts["saved-shell"] = "shell commands are only available in lifecycle hooks"
+			}
+			for mode, want := range attempts {
+				req.Context["mode"] = mode
+				if _, err := ResolveInstallParam(t.Context(), req); err == nil || !strings.Contains(err.Error(), want) {
+					t.Errorf("%s: want error containing %q, got %v", mode, want, err)
+				}
+			}
+			data, err := req.FS.ReadFile("/output")
+			if err != nil || string(data) != "hook output" {
+				t.Fatalf("hook output changed: %q (%v)", data, err)
+			}
+		})
 	}
 }

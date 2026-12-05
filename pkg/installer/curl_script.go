@@ -262,7 +262,6 @@ func (c *CurlScriptInstaller) resolveParam(ctx context.Context, tool *config.Too
 	return vm.ResolveInstallParam(ctx, vm.ResolveRequest{
 		Log:     c.log,
 		FS:      c.fsys,
-		Runner:  c.runner,
 		Tool:    tool,
 		ProjCfg: config.GetProjectConfig(ctx),
 		Param:   param,

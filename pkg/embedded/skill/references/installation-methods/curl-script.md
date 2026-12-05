@@ -143,8 +143,8 @@ it worth reaching for:
 Everything else on it is the ordinary tool context -- `toolName`, `toolDir`,
 `configFileDir`, `currentDir`, `projectConfig` and
 [`systemInfo`](../api-reference/context-api.md#ctxsysteminfo) from the
-[Context API](../api-reference/context-api.md), and `log`, `fs`, `fileSystem`,
-`replaceInFile` and `resolve` from [Utilities](../api-reference/utilities.md).
+[Context API](../api-reference/context-api.md), and `log`, read-only `fs` and
+`fileSystem`, and `resolve` from [Utilities](../api-reference/utilities.md).
 
 There is no `$` on a resolver context: running commands is a
 [hook](../api-reference/lifecycle-hooks.md)'s privilege, and a resolver only produces a

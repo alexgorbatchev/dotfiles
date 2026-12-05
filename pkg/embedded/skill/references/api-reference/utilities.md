@@ -1,17 +1,22 @@
 # Utilities
 
-The bindings the runtime puts on a context. They are reachable as `ctx.fs`,
-`ctx.replaceInFile`, `ctx.resolve` and `ctx.log` inside a `defineTool` factory, and under
-the same names on every [hook context](lifecycle-hooks.md#context-properties).
-`dedentString` is imported from the package instead.
+Tool factories and installer parameter resolvers can use `ctx.fs` for reads, plus
+`ctx.resolve` and `ctx.log`. [Lifecycle hooks](lifecycle-hooks.md#context-properties)
+can also write through `ctx.fs` and use `ctx.replaceInFile`. Import `dedentString`
+from the package.
 
 ### ctx.fs
 
 File operations, carried out by the Go runtime. The same object is exposed twice: as
 `ctx.fs`, and as `fileSystem`, which is the name hooks use. Files are read and written as
 UTF-8, a path may start with `~` (expanded against the project's `paths.homeDir`), and
-every method returns a `Promise` so `await` reads naturally at the call site. The type is
-`IFileSystem`, exported from `@alexgorbatchev/dotfiles`.
+every method returns a `Promise` so `await` reads naturally at the call site.
+
+Tool factories and parameter resolvers receive `ReadOnlyFileSystem`, which exposes
+`readFile`, `exists`, `readdir`, `readlink`, `stat` and `lstat`. Move file mutations
+into a lifecycle hook and use its context. This keeps commands that read configuration,
+such as state generation, free of tool-owned writes. The full `IFileSystem` type is
+available in hooks. Both types are exported from `@alexgorbatchev/dotfiles`.
 
 | Method                          | Returns               | Description                                                                                                                                                                                                                                |
 | ------------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -88,7 +93,7 @@ the number you can hand straight back to `chmod`.
 
 ### ctx.replaceInFile
 
-Performs a regex-based replacement within a file. Pre-bound with the context's file system.
+Performs a regex-based replacement within a file during a lifecycle hook.
 
 A lifecycle hook can patch a user-owned text file. Dotfiles records the changed
 lines and neighboring context in a private local journal. Uninstall and orphan

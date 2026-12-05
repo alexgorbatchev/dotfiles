@@ -218,20 +218,18 @@ func RunHook(
 		return runHookInEvaluator(ctx, evaluator, log, fsys, runner, tool, projCfg, event, hookCtx)
 	}
 
-	eval, err := evaluateToolFile(ctx, toolFileVM{
+	eval, err := evaluateToolFile(toolFileVM{
 		log:     log,
 		fsys:    fsys,
-		runner:  runner,
 		tool:    tool,
 		projCfg: projCfg,
-		env:     hookCtx.Env,
 		target:  target,
 		purpose: event + " hook",
 	})
 	if err != nil {
 		return err
 	}
-	return invokeHookInVM(eval.vm, eval.sourceMap, tool, projCfg, fsys, event, hookCtx)
+	return invokeHookInVM(ctx, eval.vm, eval.sourceMap, log, fsys, runner, tool, projCfg, event, hookCtx)
 }
 
 func runHookInEvaluator(
@@ -248,17 +246,6 @@ func runHookInEvaluator(
 	evaluator.mu.Lock()
 	defer evaluator.mu.Unlock()
 	vm := evaluator.vm
-
-	homeDir := ""
-	if projCfg != nil {
-		homeDir = projCfg.Paths.HomeDir
-	}
-	if err := RegisterContextBindings(vm, log, fsys, homeDir); err != nil {
-		return fmt.Errorf("registering context bindings: %w", err)
-	}
-	if err := registerHookShell(ctx, vm, log, runner, hookCtx.Env); err != nil {
-		return fmt.Errorf("registering hook shell: %w", err)
-	}
 
 	configFileDir := ""
 	binariesDir := ""
@@ -289,15 +276,18 @@ func runHookInEvaluator(
 		return fmt.Errorf("providing the tool configuration to the %s hook: %w", event, err)
 	}
 
-	return invokeHookInVM(vm, evaluator.sourceMap, tool, projCfg, fsys, event, hookCtx)
+	return invokeHookInVM(ctx, vm, evaluator.sourceMap, log, fsys, runner, tool, projCfg, event, hookCtx)
 }
 
 func invokeHookInVM(
+	ctx context.Context,
 	vm *goja.Runtime,
 	sourceMap []byte,
+	log *logger.Logger,
+	fsys fs.FS,
+	runner exec.CommandRunner,
 	tool *config.ToolConfig,
 	projCfg *config.ProjectConfig,
-	fsys fs.FS,
 	event string,
 	hookCtx HookContext,
 ) error {
@@ -312,6 +302,22 @@ func invokeHookInVM(
 	_ = vm.Set("__hookCwd", hookWorkingDir(tool, projCfg))
 	_ = vm.Set("__hookToolName", tool.Name)
 	_ = vm.Set("__hookEvent", event)
+
+	homeDir := ""
+	if projCfg != nil {
+		homeDir = projCfg.Paths.HomeDir
+	}
+	// A function saved by a hook must lose its write access when control returns,
+	// even if the evaluator goes on to call a resolver in the same VM.
+	active := true
+	defer func() { active = false }()
+	hookActive := func() bool { return active }
+	if err := registerContextBindings(vm, log, fsys, homeDir, hookActive); err != nil {
+		return fmt.Errorf("registering context bindings: %w", err)
+	}
+	if err := registerHookShell(ctx, vm, log, runner, hookCtx.Env, hookActive); err != nil {
+		return fmt.Errorf("registering hook shell: %w", err)
+	}
 
 	what := fmt.Sprintf("%s hook for %q", event, tool.Name)
 	if _, err := settleInVM(vm, "__invokeHook(__hookToolName, __hookEvent, __hookEventContext)", what); err != nil {
@@ -353,10 +359,8 @@ func invokeHookInVM(
 type toolFileVM struct {
 	log     *logger.Logger
 	fsys    fs.FS
-	runner  exec.CommandRunner
 	tool    *config.ToolConfig
 	projCfg *config.ProjectConfig
-	env     []string
 	target  Target
 	// purpose names what the file is being re-read for, so a failure says which
 	// installation step could not be carried out.
@@ -370,7 +374,7 @@ type evaluatedToolFile struct {
 }
 
 // evaluateToolFile builds the VM and evaluates the tool's configuration file in it.
-func evaluateToolFile(ctx context.Context, req toolFileVM) (*evaluatedToolFile, error) {
+func evaluateToolFile(req toolFileVM) (*evaluatedToolFile, error) {
 	tool := req.tool
 	if tool.ConfigFilePath == "" {
 		return nil, fmt.Errorf("tool %q needs its configuration file for the %s but has no path to it", tool.Name, req.purpose)
@@ -393,9 +397,6 @@ func evaluateToolFile(ctx context.Context, req toolFileVM) (*evaluatedToolFile, 
 	}
 	if err := RegisterContextBindings(vm, req.log, req.fsys, homeDir); err != nil {
 		return nil, fmt.Errorf("registering context bindings: %w", err)
-	}
-	if err := registerHookShell(ctx, vm, req.log, req.runner, req.env); err != nil {
-		return nil, fmt.Errorf("registering hook shell: %w", err)
 	}
 	if _, err := vm.RunString(LoaderPolyfills); err != nil {
 		return nil, fmt.Errorf("initializing loader polyfills: %w", err)
@@ -647,8 +648,11 @@ func setJSONGlobal(vm *goja.Runtime, name string, value any) error {
 //
 // Commands run through the same command runner the rest of the installer uses, so they
 // are logged, mockable in tests and cancellable with the installation's context.
-func registerHookShell(ctx context.Context, vm *goja.Runtime, log *logger.Logger, runner exec.CommandRunner, env []string) error {
+func registerHookShell(ctx context.Context, vm *goja.Runtime, log *logger.Logger, runner exec.CommandRunner, env []string, hookActive func() bool) error {
 	return vm.Set("shellExec", func(toolName, command, cwd string, quiet, noThrow bool) goja.Value {
+		if !hookActive() {
+			panic(vm.ToValue("shell commands are only available in lifecycle hooks"))
+		}
 		var toolLog *logger.Logger
 		if log != nil {
 			toolLog = log.WithTag(toolName)

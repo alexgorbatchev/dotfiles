@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/alexgorbatchev/dotfiles/pkg/config"
-	"github.com/alexgorbatchev/dotfiles/pkg/exec"
 	"github.com/alexgorbatchev/dotfiles/pkg/fs"
 	"github.com/alexgorbatchev/dotfiles/pkg/logger"
 	"github.com/alexgorbatchev/dotfiles/pkg/vm"
@@ -27,10 +26,9 @@ const (
 // selector can decide on anything the release carries -- a name, a tag, whether it is a
 // prerelease -- rather than only on a filename pattern.
 type assetSelection struct {
-	Log    *logger.Logger
-	FS     fs.FS
-	Runner exec.CommandRunner
-	Tool   *config.ToolConfig
+	Log  *logger.Logger
+	FS   fs.FS
+	Tool *config.ToolConfig
 	// Target is what the run was invoked for, so the selector's systemInfo describes
 	// the machine the asset is being chosen for rather than the one choosing.
 	Target       vm.Target
@@ -62,7 +60,6 @@ func selectAssetByCallback(ctx context.Context, sel assetSelection) (string, err
 	value, err := vm.ResolveInstallParam(ctx, vm.ResolveRequest{
 		Log:     sel.Log,
 		FS:      sel.FS,
-		Runner:  sel.Runner,
 		Tool:    sel.Tool,
 		ProjCfg: config.GetProjectConfig(ctx),
 		Param:   sel.Param,
@@ -129,7 +126,6 @@ func (g *GitHubInstaller) selectAsset(ctx context.Context, tool *config.ToolConf
 	return selectReleaseAsset(ctx, releaseAssetSelection[githubAsset]{
 		Log:          g.log,
 		FS:           g.fsys,
-		Runner:       g.runner,
 		Tool:         tool,
 		SysCtx:       g.sysCtx,
 		ReleaseTag:   release.TagName,
@@ -146,7 +142,6 @@ func (g *GiteaInstaller) selectAsset(ctx context.Context, tool *config.ToolConfi
 	return selectReleaseAsset(ctx, releaseAssetSelection[giteaAsset]{
 		Log:          g.log,
 		FS:           g.fsys,
-		Runner:       g.runner,
 		Tool:         tool,
 		SysCtx:       g.sysCtx,
 		ReleaseTag:   release.TagName,
@@ -171,7 +166,6 @@ func (f macPackageFetcher) selectAsset(
 		chosen, err := selectAssetByCallback(ctx, assetSelection{
 			Log:          f.log,
 			FS:           f.fsys,
-			Runner:       f.runner,
 			Tool:         tool,
 			Target:       f.sysCtx.target(),
 			Param:        sourceAssetSelectorParam,

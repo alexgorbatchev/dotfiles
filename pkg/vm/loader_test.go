@@ -57,75 +57,66 @@ func TestCompiledSourceMapResolvesEntryOutsideWorkingDirectory(t *testing.T) {
 	t.Fatal("compiled error statement missing")
 }
 
-func TestLoaderFileSystemWriteOperations(t *testing.T) {
-	var logBuf bytes.Buffer
-	log := logger.New(logger.Config{
-		Level:  logger.LogLevelVerbose,
-		Writer: &logBuf,
-	})
-
-	memFS := fs.NewMemFS()
-	_ = memFS.MkdirAll("/sandbox/tools", 0755)
-	_ = memFS.WriteFile("/sandbox/tools/test-to-delete.txt", []byte("delete me"), 0644)
-
-	script := `
-	import { defineTool } from "@dotfiles/cli";
-	export default defineTool(async (install, ctx) => {
-		await ctx.fs.writeFile("/sandbox/tools/written.txt", "written content");
-		await ctx.fs.mkdir("/sandbox/tools/nested-dir");
-		await ctx.fs.rm("/sandbox/tools/test-to-delete.txt");
-		return install("manual");
-	});`
-
-	tempDir, err := os.MkdirTemp("", "loader-test")
-	if err != nil {
-		t.Fatalf("failed to create temp dir: %v", err)
+func TestLoaderRejectsFilesystemMutations(t *testing.T) {
+	dir := t.TempDir()
+	configPath := filepath.Join(dir, "dotfiles.config.ts")
+	toolsDir := filepath.Join(dir, "tools")
+	if err := os.WriteFile(configPath, []byte(`export default { paths: { toolConfigsDir: "./tools" } };`), 0644); err != nil {
+		t.Fatal(err)
 	}
-	defer os.RemoveAll(tempDir)
-
-	configPath := filepath.Join(tempDir, "config.ts")
-	configContent := `export default { paths: { generatedDir: "./.generated", toolConfigsDir: "./tools" } };`
-	if err := os.WriteFile(configPath, []byte(configContent), 0644); err != nil {
-		t.Fatalf("failed to write config.ts: %v", err)
+	if err := os.Mkdir(toolsDir, 0755); err != nil {
+		t.Fatal(err)
 	}
-
-	toolsDir := filepath.Join(tempDir, "tools")
-	if err := os.MkdirAll(toolsDir, 0755); err != nil {
-		t.Fatalf("failed to create tools dir: %v", err)
-	}
-
 	toolPath := filepath.Join(toolsDir, "test-write.tool.ts")
-	if err := os.WriteFile(toolPath, []byte(script), 0644); err != nil {
-		t.Fatalf("failed to write test-write.tool.ts: %v", err)
-	}
-
-	_, _, _, err = LoadTypeScriptConfig(log, memFS, configPath)
-	if err != nil {
-		t.Fatalf("failed to load TS config: %v", err)
-	}
-
-	// 1. Verify written.txt
-	writtenData, err := memFS.ReadFile("/sandbox/tools/written.txt")
-	if err != nil {
-		t.Errorf("expected written.txt to exist: %v", err)
-	} else if string(writtenData) != "written content" {
-		t.Errorf("expected written.txt content to be 'written content', got %q", string(writtenData))
-	}
-
-	// 2. Verify nested-dir
-	dirExists, err := memFS.Exists("/sandbox/tools/nested-dir")
-	if err != nil {
-		t.Errorf("error checking if nested-dir exists: %v", err)
-	} else if !dirExists {
-		t.Errorf("expected nested-dir to exist on virtual FS")
-	}
-
-	// 3. Verify test-to-delete.txt
-	deleteExists, err := memFS.Exists("/sandbox/tools/test-to-delete.txt")
-	if err != nil {
-		t.Errorf("error checking if deleted file exists: %v", err)
-	} else if deleteExists {
-		t.Errorf("expected test-to-delete.txt to be removed, but it still exists")
+	for method, call := range map[string]string{
+		"writeFile":     `ctx.fs.writeFile("/new", "new")`,
+		"mkdir":         `ctx.fileSystem.mkdir("/new")`,
+		"ensureDir":     `ctx.fs.ensureDir("/new")`,
+		"rm":            `ctx.fs.rm("/existing")`,
+		"rename":        `ctx.fs.rename("/existing", "/new")`,
+		"symlink":       `ctx.fs.symlink("/existing", "/new")`,
+		"chmod":         `ctx.fs.chmod("/existing", 0o755)`,
+		"copyFile":      `ctx.fs.copyFile("/existing", "/new")`,
+		"rmdir":         `ctx.fs.rmdir("/empty")`,
+		"replaceInFile": `ctx.replaceInFile("/existing", "original", "new")`,
+	} {
+		t.Run(method, func(t *testing.T) {
+			fsys := fs.NewMemFS()
+			if err := fsys.WriteFile("/existing", []byte("original"), 0644); err != nil {
+				t.Fatal(err)
+			}
+			if err := fsys.MkdirAll("/empty", 0755); err != nil {
+				t.Fatal(err)
+			}
+			script := `
+				import { defineTool } from "@dotfiles/cli";
+				export default defineTool(async (install, ctx) => {
+					await ` + call + `;
+					return install("manual");
+				});
+			`
+			if err := os.WriteFile(toolPath, []byte(script), 0644); err != nil {
+				t.Fatal(err)
+			}
+			_, _, _, err := LoadTypeScriptConfig(logger.New(logger.Config{Writer: io.Discard}), fsys, configPath)
+			if err == nil || !strings.Contains(err.Error(), "filesystem writes are only available in lifecycle hooks") {
+				t.Fatalf("expected a read-only filesystem error, got %v", err)
+			}
+			data, err := fsys.ReadFile("/existing")
+			if err != nil || string(data) != "original" {
+				t.Fatalf("original file changed: %q (%v)", data, err)
+			}
+			info, err := fsys.Stat("/existing")
+			if err != nil || info.Mode().Perm() != 0644 {
+				t.Fatalf("original file mode changed: %v (%v)", info, err)
+			}
+			if exists, err := fsys.Exists("/new"); exists || err != nil {
+				t.Fatalf("unexpected destination: exists=%t, err=%v", exists, err)
+			}
+			if info, err := fsys.Stat("/empty"); err != nil || !info.IsDir() {
+				t.Fatalf("original directory changed: %v (%v)", info, err)
+			}
+		})
 	}
 }
 
@@ -1917,6 +1908,39 @@ func TestLoadTypeScriptConfigReportsConfigurationFactoryFailure(t *testing.T) {
 	}
 }
 
+func TestProjectConfigCannotWriteFiles(t *testing.T) {
+	dir := t.TempDir()
+	configPath := filepath.Join(dir, "dotfiles.config.ts")
+	source := `export default () => {
+		fsWriteFile("/output", "unexpected");
+		return {};
+	};`
+	if err := os.WriteFile(configPath, []byte(source), 0644); err != nil {
+		t.Fatal(err)
+	}
+	fsys := fs.NewMemFS()
+	_, _, _, err := LoadTypeScriptConfig(logger.New(logger.Config{Writer: io.Discard}), fsys, configPath)
+	if err == nil || !strings.Contains(err.Error(), "filesystem writes are only available in lifecycle hooks") {
+		t.Fatalf("expected a read-only filesystem error, got %v", err)
+	}
+	if exists, err := fsys.Exists("/output"); exists || err != nil {
+		t.Fatalf("unexpected output: exists=%t, err=%v", exists, err)
+	}
+}
+
+type countingReadFS struct {
+	fs.FS
+	path  string
+	reads int
+}
+
+func (f *countingReadFS) ReadFile(path string) ([]byte, error) {
+	if path == f.path {
+		f.reads++
+	}
+	return f.FS.ReadFile(path)
+}
+
 // TestLoadTypeScriptConfigEvaluatesConfigurationOnlyOnce proves the configuration file
 // is evaluated exactly once per load, so that asynchronous factories and top-level side
 // effects are not executed twice.
@@ -1931,38 +1955,20 @@ func TestLoadTypeScriptConfigEvaluatesConfigurationOnlyOnce(t *testing.T) {
 			name: "async defineConfig factory",
 			source: `import { defineConfig } from "@alexgorbatchev/dotfiles";
 export default defineConfig(async (ctx) => {
-	const counterFile = ctx.configFileDir + "/eval-count.txt";
-	let count = 0;
-	if (fsExists(counterFile)) {
-		count = parseInt(fsReadFile(counterFile), 10) || 0;
-	}
-	fsWriteFile(counterFile, String(count + 1));
-	return { paths: { dotfilesDir: ctx.configFileDir } };
+	return { paths: { dotfilesDir: fsReadFile(ctx.configFileDir + "/project-root.txt") } };
 });`,
 		},
 		{
 			name: "synchronous defineConfig factory",
 			source: `import { defineConfig } from "@alexgorbatchev/dotfiles";
 export default defineConfig((ctx) => {
-	const counterFile = ctx.configFileDir + "/eval-count.txt";
-	let count = 0;
-	if (fsExists(counterFile)) {
-		count = parseInt(fsReadFile(counterFile), 10) || 0;
-	}
-	fsWriteFile(counterFile, String(count + 1));
-	return { paths: { dotfilesDir: ctx.configFileDir } };
+	return { paths: { dotfilesDir: fsReadFile(ctx.configFileDir + "/project-root.txt") } };
 });`,
 		},
 		{
 			name: "bare async function export",
 			source: `export default async (ctx) => {
-	const counterFile = ctx.configFileDir + "/eval-count.txt";
-	let count = 0;
-	if (fsExists(counterFile)) {
-		count = parseInt(fsReadFile(counterFile), 10) || 0;
-	}
-	fsWriteFile(counterFile, String(count + 1));
-	return { paths: { dotfilesDir: ctx.configFileDir } };
+	return { paths: { dotfilesDir: fsReadFile(ctx.configFileDir + "/project-root.txt") } };
 };`,
 		},
 	}
@@ -1989,7 +1995,12 @@ export default defineTool((install, ctx) => {
 				t.Fatalf("writing tool file: %v", err)
 			}
 
-			projCfg, toolCfgs, _, err := LoadTypeScriptConfig(log, fs.NewOSFS(), configPath)
+			input := filepath.Join(tmpDir, "project-root.txt")
+			if err := os.WriteFile(input, []byte(tmpDir), 0644); err != nil {
+				t.Fatal(err)
+			}
+			fsys := &countingReadFS{FS: fs.NewOSFS(), path: input}
+			projCfg, toolCfgs, _, err := LoadTypeScriptConfig(log, fsys, configPath)
 			if err != nil {
 				t.Fatalf("LoadTypeScriptConfig failed: %v", err)
 			}
@@ -1997,13 +2008,8 @@ export default defineTool((install, ctx) => {
 				t.Fatalf("expected valid projCfg and mytool tool config, got %v and %v", projCfg, toolCfgs)
 			}
 
-			counterPath := filepath.Join(tmpDir, "eval-count.txt")
-			data, err := os.ReadFile(counterPath)
-			if err != nil {
-				t.Fatalf("reading counter file: %v", err)
-			}
-			if got := strings.TrimSpace(string(data)); got != "1" {
-				t.Errorf("configuration was evaluated %s times, want 1", got)
+			if fsys.reads != 1 {
+				t.Errorf("configuration read its input %d times, want 1", fsys.reads)
 			}
 		})
 	}
@@ -2580,7 +2586,6 @@ if (typeof params.source.assetSelector !== "function") {
 			value, err := ResolveInstallParam(context.Background(), ResolveRequest{
 				Log:     logger.New(logger.Config{Writer: io.Discard}),
 				FS:      fs.NewMemFS(),
-				Runner:  exec.NewMockRunner(),
 				Tool:    tool,
 				ProjCfg: hookTestProjectConfig(t),
 				Param:   "source.assetSelector",
@@ -2652,7 +2657,7 @@ func TestHookShellShowsPromptBeforeCommandExits(t *testing.T) {
 		})
 
 		runtime := goja.New()
-		if err := registerHookShell(t.Context(), runtime, logger.New(logger.Config{Writer: &output}), runner, nil); err != nil {
+		if err := registerHookShell(t.Context(), runtime, logger.New(logger.Config{Writer: &output}), runner, nil, func() bool { return true }); err != nil {
 			t.Fatal(err)
 		}
 		result, err := runtime.RunString(`shellExec("demo", "confirm", "", false, false)`)

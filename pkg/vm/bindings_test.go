@@ -162,7 +162,7 @@ func TestRegisterContextBindingsWithLogger(t *testing.T) {
 func TestContextBindingsFileSystemOperations(t *testing.T) {
 	memFS := fs.NewMemFS()
 	vm := goja.New()
-	if err := RegisterContextBindings(vm, nil, memFS, ""); err != nil {
+	if err := registerContextBindings(vm, nil, memFS, "", func() bool { return true }); err != nil {
 		t.Fatalf("RegisterContextBindings failed: %v", err)
 	}
 

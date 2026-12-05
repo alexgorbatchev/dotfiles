@@ -55,15 +55,10 @@ func TestE2EConfigurationEvaluatedOnlyOnce(t *testing.T) {
 
 	h := NewTestHarness(t, HarnessOptions{ConfigPath: "config.ts"})
 
-	counterFile := filepath.Join(h.TempDir, "e2e-eval-count.txt")
+	const marker = "project configuration evaluated"
 	configContent := "import { defineConfig } from \"@alexgorbatchev/dotfiles\";\n\n" +
 		"export default defineConfig(async (ctx) => {\n" +
-		"  const file = " + jsString(filepath.ToSlash(counterFile)) + ";\n" +
-		"  let count = 0;\n" +
-		"  if (fsExists(file)) {\n" +
-		"    count = parseInt(fsReadFile(file), 10) || 0;\n" +
-		"  }\n" +
-		"  fsWriteFile(file, String(count + 1));\n" +
+		"  logInfo(\"test\", " + jsString(marker) + ");\n" +
 		"  return {\n" +
 		"    paths: {\n" +
 		"      dotfilesDir: ctx.configFileDir,\n" +
@@ -82,11 +77,7 @@ func TestE2EConfigurationEvaluatedOnlyOnce(t *testing.T) {
 		t.Fatalf("expected generate to succeed, got exit code %d, err %v\nstdout: %s\nstderr: %s", exitCode, err, stdout, stderr)
 	}
 
-	data, err := os.ReadFile(counterFile)
-	if err != nil {
-		t.Fatalf("reading counter file: %v", err)
-	}
-	if got := strings.TrimSpace(string(data)); got != "1" {
-		t.Errorf("configuration was evaluated %s times in E2E generate, want 1", got)
+	if count := strings.Count(stdout+stderr, marker); count != 1 {
+		t.Errorf("configuration was evaluated %d times in E2E generate, want 1\nstdout: %s\nstderr: %s", count, stdout, stderr)
 	}
 }

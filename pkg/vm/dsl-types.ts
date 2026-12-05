@@ -73,9 +73,9 @@ export interface IRmOptions {
 }
 
 /**
- * File operations available to a tool factory as `ctx.fs` and to lifecycle hooks as
- * `fileSystem`. Every call is carried out by the Go runtime synchronously; the Promise
- * return types keep `await` valid at the call site. Files are read and written as UTF-8.
+ * File operations available in lifecycle hooks. Every call is carried out by the Go
+ * runtime synchronously; the Promise return types keep `await` valid at the call site.
+ * Files are read and written as UTF-8.
  * A call that cannot be carried out rejects, so `await` throws rather than continuing
  * against a file that is not there. `exists` is the exception: an absent path is its
  * answer, not a failure.
@@ -148,6 +148,11 @@ export interface IFileSystem {
    */
   readlink(path: string): Promise<string>;
 }
+
+/**
+ * File inspection available to tool factories and installer parameter resolvers.
+ */
+export type ReadOnlyFileSystem = Pick<IFileSystem, "readFile" | "exists" | "readdir" | "readlink" | "stat" | "lstat">;
 
 /**
  * Operating system bitmask flags.
@@ -434,17 +439,13 @@ export interface IToolConfigContext {
    */
   log: ILogger;
   /**
-   * File operations.
+   * Reads and inspects files.
    */
-  fs: IFileSystem;
+  fs: ReadOnlyFileSystem;
   /**
-   * The same bindings as `fs`, under the name hooks use.
+   * The same bindings as `fs`.
    */
-  fileSystem: IFileSystem;
-  /**
-   * Replaces text in a file.
-   */
-  replaceInFile: ReplaceInFileFn;
+  fileSystem: ReadOnlyFileSystem;
   /**
    * Resolves a glob pattern to exactly one path. A relative pattern is resolved
    * against `toolDir`. Throws when the pattern matches nothing or more than one path.
@@ -1447,6 +1448,18 @@ export interface IExtractResult {
  * containing shared properties.
  */
 export interface IHookContext extends IToolConfigContext {
+  /**
+   * Reads and modifies files through the tracked hook filesystem.
+   */
+  fs: IFileSystem;
+  /**
+   * The same bindings as `fs`.
+   */
+  fileSystem: IFileSystem;
+  /**
+   * Replaces text in a file.
+   */
+  replaceInFile: ReplaceInFileFn;
   /**
    * Temporary installation directory the installer stages into.
    */

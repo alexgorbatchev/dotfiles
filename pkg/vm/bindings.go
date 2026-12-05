@@ -223,8 +223,8 @@ func newConfigContext(configFileDir, homeDir string, target Target) configContex
 	}
 }
 
-// RegisterContextBindings registers logging and filesystem bindings associated with the
-// active execution environment.
+// RegisterContextBindings registers logging and read-only filesystem access for configuration
+// evaluation and install parameter resolution.
 //
 // homeDir is the home directory the project is configured with, which a tool
 // configuration may deliberately point somewhere other than the invoking user's own --
@@ -232,6 +232,17 @@ func newConfigContext(configFileDir, homeDir string, target Target) configContex
 // against it, so they land where the configuration says rather than where the process
 // happens to be running. An empty homeDir leaves such paths untouched.
 func RegisterContextBindings(vm *goja.Runtime, log *logger.Logger, fsys fs.FS, homeDir string) error {
+	return registerContextBindings(vm, log, fsys, homeDir, nil)
+}
+
+func registerContextBindings(vm *goja.Runtime, log *logger.Logger, fsys fs.FS, homeDir string, hookActive func() bool) error {
+	writableFS := func(op, path string) fs.FS {
+		if hookActive == nil || !hookActive() {
+			throwOnFSError(vm, op, path, fmt.Errorf("filesystem writes are only available in lifecycle hooks"))
+		}
+		return fsys
+	}
+
 	_ = vm.Set("getHomeDir", func() string { return effectiveHomeDir(homeDir) })
 
 	_ = vm.Set("logInfo", func(toolName, msg string) {
@@ -282,31 +293,31 @@ func RegisterContextBindings(vm *goja.Runtime, log *logger.Logger, fsys fs.FS, h
 	// the directory it is about to write into has not succeeded, and discarding that
 	// error leaves the tool half-configured with nothing said about it.
 	_ = vm.Set("fsWriteFile", func(path string, content string) {
-		throwOnFSError(vm, "writeFile", path, writeFileOrMissingFS(fsys, path, content))
+		throwOnFSError(vm, "writeFile", path, writeFileOrMissingFS(writableFS("writeFile", path), path, content))
 	})
 	_ = vm.Set("fsMkdir", func(path string) {
-		throwOnFSError(vm, "mkdir", path, mkdirOrMissingFS(fsys, path))
+		throwOnFSError(vm, "mkdir", path, mkdirOrMissingFS(writableFS("mkdir", path), path))
 	})
 	_ = vm.Set("fsRm", func(path string) {
-		throwOnFSError(vm, "rm", path, removeOrMissingFS(fsys, path))
+		throwOnFSError(vm, "rm", path, removeOrMissingFS(writableFS("rm", path), path))
 	})
 	_ = vm.Set("fsRename", func(from string, to string) {
-		throwOnFSError(vm, "rename", from, renameOrMissingFS(fsys, from, to))
+		throwOnFSError(vm, "rename", from, renameOrMissingFS(writableFS("rename", from), from, to))
 	})
 	_ = vm.Set("fsSymlink", func(target string, linkPath string) {
-		throwOnFSError(vm, "symlink", linkPath, symlinkOrMissingFS(fsys, target, linkPath))
+		throwOnFSError(vm, "symlink", linkPath, symlinkOrMissingFS(writableFS("symlink", linkPath), target, linkPath))
 	})
 	_ = vm.Set("fsChmod", func(path string, mode int) {
-		throwOnFSError(vm, "chmod", path, chmodOrMissingFS(fsys, path, os.FileMode(mode)))
+		throwOnFSError(vm, "chmod", path, chmodOrMissingFS(writableFS("chmod", path), path, os.FileMode(mode)))
 	})
 	_ = vm.Set("fsCopyFile", func(source string, destination string) {
-		throwOnFSError(vm, "copyFile", source, copyFileOrMissingFS(fsys, source, destination))
+		throwOnFSError(vm, "copyFile", source, copyFileOrMissingFS(writableFS("copyFile", source), source, destination))
 	})
 	// rmdir removes a directory and refuses anything else, which is what separates it
 	// from rm: rm takes the whole tree with it, rmdir only retires a directory the
 	// caller believes is already empty.
 	_ = vm.Set("fsRmdir", func(path string) {
-		throwOnFSError(vm, "rmdir", path, rmdirOrMissingFS(fsys, path))
+		throwOnFSError(vm, "rmdir", path, rmdirOrMissingFS(writableFS("rmdir", path), path))
 	})
 	_ = vm.Set("fsReadlink", func(path string) string {
 		if fsys == nil {
@@ -362,11 +373,12 @@ func RegisterContextBindings(vm *goja.Runtime, log *logger.Logger, fsys fs.FS, h
 		replacement goja.Value,
 		mode, errorMessage string,
 	) bool {
+		targetFS := writableFS("replaceInFile", path)
 		pattern, err := compileReplacePattern(patternSource, patternFlags, literal)
 		if err != nil {
 			panic(vm.ToValue(err.Error()))
 		}
-		changed, err := runReplaceInFile(vm, fsys, log, toolName, replaceRequest{
+		changed, err := runReplaceInFile(vm, targetFS, log, toolName, replaceRequest{
 			Path:         utils.ExpandHomePath(homeDir, path),
 			Pattern:      pattern,
 			PatternLabel: patternSource,

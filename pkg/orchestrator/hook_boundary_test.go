@@ -7,6 +7,7 @@ import (
 	"go/token"
 	"io/fs"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -37,12 +38,69 @@ func checkHooks(repo string) error {
 			if err != nil {
 				return err
 			}
-			return checkHookEntry(fset, file, filepath.ToSlash(relative))
+			relative = filepath.ToSlash(relative)
+			if filepath.ToSlash(filepath.Dir(relative)) == "pkg/vm" {
+				return checkVMHookScope(fset, file)
+			}
+			return checkHookEntry(fset, file, relative)
 		}); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+func checkVMHookScope(fset *token.FileSet, file *ast.File) error {
+	// Check references as well as direct calls so taking a function value cannot
+	// move writable bindings out of the hook entry point.
+	var scopeErr error
+	ast.PreorderStack(file, nil, func(node ast.Node, stack []ast.Node) bool {
+		if scopeErr != nil {
+			return false
+		}
+		id, ok := node.(*ast.Ident)
+		if !ok {
+			return true
+		}
+		switch id.Name {
+		case "registerContextBindings", "registerHookShell", "invokeHookInVM":
+		default:
+			return true
+		}
+		parent := stack[len(stack)-1]
+		if fn, ok := parent.(*ast.FuncDecl); ok && fn.Name == id {
+			return true
+		}
+		if call, ok := parent.(*ast.CallExpr); ok && call.Fun == id {
+			for _, ancestor := range slices.Backward(stack) {
+				if fn, ok := ancestor.(*ast.FuncDecl); ok {
+					if allowedVMHookCall(id.Name, fn.Name.Name, call) {
+						return true
+					}
+					break
+				}
+			}
+		}
+		scopeErr = fmt.Errorf("%s: writable VM bindings and the shell may only be activated by a lifecycle hook", fset.Position(id.Pos()))
+		return false
+	})
+	return scopeErr
+}
+
+func allowedVMHookCall(binding, caller string, call *ast.CallExpr) bool {
+	switch binding {
+	case "registerContextBindings":
+		if caller == "RegisterContextBindings" && len(call.Args) == 5 {
+			mode, ok := call.Args[4].(*ast.Ident)
+			return ok && mode.Name == "nil"
+		}
+		return caller == "invokeHookInVM"
+	case "registerHookShell":
+		return caller == "invokeHookInVM"
+	case "invokeHookInVM":
+		return caller == "RunHook" || caller == "runHookInEvaluator"
+	}
+	return false
 }
 
 func checkHookEntry(fset *token.FileSet, file *ast.File, path string) error {
@@ -110,6 +168,27 @@ func bad() { runtime.RunHook(ctx, log, untracked, runner) }
 			}
 			if err := checkHookEntry(fset, file, path); err == nil {
 				t.Fatal("lint accepted an untracked hook invocation")
+			}
+		})
+	}
+}
+
+func TestVMHookScopeRejectsBypass(t *testing.T) {
+	for name, source := range map[string]string{
+		"resolver bindings":   "func resolver() { registerContextBindings(vm, log, fsys, home, always) }",
+		"writable default":    "func RegisterContextBindings() { registerContextBindings(vm, log, fsys, home, always) }",
+		"saved registration":  "var bind = registerContextBindings",
+		"configuration shell": "func evaluate() { registerHookShell(ctx, vm, log, runner, env, always) }",
+		"resolver hook scope": "func resolver() { invokeHookInVM(ctx, vm, source, log, fsys, runner, tool, cfg, event, hookCtx) }",
+	} {
+		t.Run(name, func(t *testing.T) {
+			fset := token.NewFileSet()
+			file, err := parser.ParseFile(fset, "vm.go", "package vm\n"+source, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := checkVMHookScope(fset, file); err == nil {
+				t.Fatal("lint accepted a writable binding outside hook execution")
 			}
 		})
 	}

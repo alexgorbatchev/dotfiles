@@ -10,7 +10,6 @@ import (
 	"github.com/alexgorbatchev/dotfiles/pkg/arch"
 	"github.com/alexgorbatchev/dotfiles/pkg/archive"
 	"github.com/alexgorbatchev/dotfiles/pkg/config"
-	"github.com/alexgorbatchev/dotfiles/pkg/exec"
 	"github.com/alexgorbatchev/dotfiles/pkg/fs"
 	"github.com/alexgorbatchev/dotfiles/pkg/logger"
 	"github.com/alexgorbatchev/dotfiles/pkg/vm"
@@ -74,7 +73,6 @@ func matchReleaseAsset[T any](assets []T, name func(T) string, sysInfo arch.Syst
 type releaseAssetSelection[T any] struct {
 	Log          *logger.Logger
 	FS           fs.FS
-	Runner       exec.CommandRunner
 	Tool         *config.ToolConfig
 	SysCtx       *SystemContext
 	ReleaseTag   string
@@ -104,7 +102,6 @@ func selectReleaseAsset[T any](ctx context.Context, sel releaseAssetSelection[T]
 		chosen, err := selectAssetByCallback(ctx, assetSelection{
 			Log:          sel.Log,
 			FS:           sel.FS,
-			Runner:       sel.Runner,
 			Tool:         sel.Tool,
 			Target:       sysCtx.target(),
 			Param:        param,

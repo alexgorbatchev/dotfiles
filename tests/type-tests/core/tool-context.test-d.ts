@@ -41,3 +41,21 @@ defineTool((install, ctx) => {
   expectType<typeof ctx.fs>(ctx.fileSystem);
   return install();
 });
+
+defineTool((install, ctx) => {
+  expectType<Promise<string>>(ctx.fs.readFile("input"));
+  expectError(ctx.fs.writeFile("output", "data"));
+  expectError(ctx.fileSystem.ensureDir("output"));
+  expectError(ctx.replaceInFile("input", "old", "new"));
+  return install("curl-script", {
+    url: "https://example.test/install.sh",
+    args: async (resolver) => {
+      expectError(resolver.fileSystem.rm("input"));
+      expectError(resolver.replaceInFile("input", "old", "new"));
+      return [await resolver.fs.readFile("input")];
+    },
+  }).hook("after-install", async (hook) => {
+    expectType<Promise<void>>(hook.fs.writeFile("output", "data"));
+    expectType<Promise<boolean>>(hook.replaceInFile("output", "data", "new"));
+  });
+});
