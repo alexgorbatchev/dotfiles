@@ -54,7 +54,7 @@ func ValidateLoaderResultRawJSON(data []byte) error {
 
 // projectSectionKeys are the sections of a project configuration. A platform override's
 // config may set any of them, which is why the "platform" list itself is not among them.
-var projectSectionKeys = []string{"paths", "system", "github", "cargo", "downloader", "features", "ai"}
+var projectSectionKeys = []string{"paths", "system", "github", "cargo", "downloader", "features", "ai", "secrets"}
 
 // platformOverrideKeys are the properties of one entry in the "platform" list.
 var platformOverrideKeys = []string{"match", "config"}
@@ -77,6 +77,8 @@ var (
 	catalogKeys          = []string{"generate", "filePath"}
 	shellInstallKeys     = []string{"zsh", "bash", "powershell"}
 	aiKeys               = []string{"harness"}
+	secretsKeys          = []string{"onePassword", "cache"}
+	onePasswordKeys      = []string{"command", "mode", "account", "prompt", "timeout"}
 	hostKeys             = []string{"host", "cache", "token", "userAgent"}
 	cacheKeys            = []string{"enabled", "ttl"}
 )
@@ -262,6 +264,28 @@ func validateProjectSection(path, key string, v interface{}) error {
 				return err
 			}
 		}
+	case "secrets":
+		if sub, ok := v.(map[string]interface{}); ok {
+			if err := checkKeys(path, sub, secretsKeys); err != nil {
+				return err
+			}
+			if opMap, ok := sub["onePassword"].(map[string]interface{}); ok {
+				opPath := qualifyPath(path, "onePassword")
+				if err := checkKeys(opPath, opMap, onePasswordKeys); err != nil {
+					return err
+				}
+				if modeVal, hasMode := opMap["mode"]; hasMode && modeVal != nil {
+					if err := checkVocabulary(qualifyPath(opPath, "mode"), modeVal, OnePasswordModes()); err != nil {
+						return err
+					}
+				}
+			}
+			if cacheMap, ok := sub["cache"].(map[string]interface{}); ok {
+				if err := validateCacheMap(qualifyPath(path, "cache"), cacheMap); err != nil {
+					return err
+				}
+			}
+		}
 	}
 	return nil
 }
@@ -347,7 +371,7 @@ func validateToolDeclarations(prefix string, m map[string]interface{}) error {
 				if err := checkKeys(path, sub, allowedShells); err != nil {
 					return err
 				}
-				allowedShellProps := []string{"scripts", "aliases", "env", "functions", "paths", "completions"}
+				allowedShellProps := []string{"scripts", "aliases", "env", "secretEnv", "functions", "paths", "completions"}
 				for _, sh := range allowedShells {
 					if shMap, ok := sub[sh].(map[string]interface{}); ok {
 						if err := checkKeys(qualifyPath(path, sh), shMap, allowedShellProps); err != nil {

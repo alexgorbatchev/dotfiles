@@ -50,8 +50,10 @@ var rootVersionCmd = &cobra.Command{
 
 func init() {
 	rootGenerateCmd.Flags().BoolVar(&overwrite, "overwrite", false, overwriteUsage)
+	rootGenerateCmd.Flags().BoolVar(&skipSecrets, "skip-secrets", false, skipSecretsUsage)
 
 	rootPullCmd.Flags().BoolVar(&overwrite, "overwrite", false, overwriteUsage)
+	rootPullCmd.Flags().BoolVar(&skipSecrets, "skip-secrets", false, skipSecretsUsage)
 
 	rootInstallCmd.Flags().Bool("shim-mode", false, "Quiet installation mode for shims")
 	rootInstallCmd.Flags().BoolP("force", "f", false, "Force installation even if already installed")

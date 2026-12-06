@@ -53,7 +53,7 @@ export default defineConfig(({ configFileDir, systemInfo }) => ({
 
 ## Configuration Reference
 
-A configuration may set eight top-level keys: the seven sections below and the
+A configuration may set nine top-level keys: the eight sections below and the
 [`platform`](#platform-overrides) override list. Any other key aborts the load with an
 "unknown property" error that lists the ones that are accepted, so a misspelling is
 never silently ignored.
@@ -256,6 +256,42 @@ The list needs at least one `"PROMPT"` element and an executable before it. With
 Like every array, a platform override's `harness` replaces the base list rather than
 adding to it.
 
+### secrets
+
+Configures 1Password CLI (`op`) resolution and encrypted local caching for secret
+environment variables declared with
+[`op()`](../api-reference/shell-integration.md#1password-secrets).
+
+| Key                   | Default  | Effect                                                                                                              |
+| --------------------- | -------- | ------------------------------------------------------------------------------------------------------------------- |
+| `onePassword.command` | `"op"`   | 1Password CLI binary name or path invoked via `pkg/exec`                                                            |
+| `onePassword.mode`    | `"auto"` | Authentication mode: `"auto"`, `"account"`, `"service"`, or `"connect"`                                             |
+| `onePassword.account` | none     | Default 1Password account shorthand/UUID in desktop `"account"` mode                                                |
+| `onePassword.prompt`  | `true`   | Allow interactive 1Password desktop/biometric prompts in interactive TTY sessions                                   |
+| `onePassword.timeout` | `30000`  | Timeout per `op` invocation in ms (`0` uses default 30s; negative values are rejected)                              |
+| `cache.enabled`       | `true`   | Cache resolved secrets encrypted in `.generated/cache/secrets.enc` with key in OS keyring                           |
+| `cache.ttl`           | `0`      | Cache TTL in ms (`0` never expires by time; refreshes on manifest/auth change, `secrets sync`, or `load --refresh`) |
+
+```typescript config
+secrets: {
+  onePassword: {
+    mode: "auto",
+    account: "my.1password.com",
+    prompt: true,
+    timeout: 30000,
+  },
+  cache: {
+    enabled: true,
+    ttl: 0,
+  },
+},
+```
+
+With `mode: "auto"`, dotfiles selects `"service"` when `OP_SERVICE_ACCOUNT_TOKEN` is set,
+`"connect"` when both `OP_CONNECT_HOST` and `OP_CONNECT_TOKEN` are set, and desktop
+`"account"` mode otherwise. Manage synchronization and cache lifecycle with
+[`dotfiles secrets`](../getting-started/cli-reference.md#dotfiles-secrets).
+
 ## Platform Overrides
 
 The `platform` list applies partial configuration only on matching machines. Each entry
@@ -281,7 +317,7 @@ export default defineConfig(() => ({
   `"windows"`) and/or `arch` (`"x86_64"`, `"arm64"`); at least one is required, and a
   field left out matches any value. An entry applies when any of its matchers matches.
 - `config` may set any of the sections above (`paths`, `system`,
-  `github`, `cargo`, `downloader`, `features`, `ai`). Objects merge into the base
+  `github`, `cargo`, `downloader`, `features`, `ai`, `secrets`). Objects merge into the base
   configuration recursively; every other value, including arrays such as
   `toolConfigsDir`, replaces the base value.
 - Entries apply in order, so a later matching entry wins over an earlier one.

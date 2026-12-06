@@ -5,10 +5,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 
 	"github.com/alexgorbatchev/dotfiles/pkg/config"
 	"github.com/alexgorbatchev/dotfiles/pkg/logger"
+	"github.com/alexgorbatchev/dotfiles/pkg/secrets"
 	"github.com/alexgorbatchev/dotfiles/pkg/shellinit"
 	"github.com/alexgorbatchev/dotfiles/pkg/toolbatch"
 	"github.com/alexgorbatchev/dotfiles/pkg/utils"
@@ -81,7 +83,55 @@ func generateState(cmd *cobra.Command) error {
 		}
 	}
 
+	if err == nil && !skipSecrets && !config.IsDryRunEnabled(ctx) && !services.InMemory {
+		syncSecretsAfterGenerate(ctx, services, log)
+	}
+
 	return err
+}
+
+func syncSecretsAfterGenerate(ctx context.Context, services *Services, log *logger.Logger) {
+	ctx, cancel := withSecretSignalCancel(ctx)
+	defer cancel()
+
+	generatedDir := services.ProjectConfig.Paths.GeneratedDir
+	manifestPath := secrets.ManifestPath(generatedDir)
+	manifest, readErr := secrets.ReadManifest(services.FS, manifestPath)
+	if readErr != nil {
+		if errors.Is(readErr, os.ErrNotExist) {
+			return
+		}
+		log.Warn(logger.Message(fmt.Sprintf("Could not inspect secrets manifest after generate: %v", readErr)))
+		return
+	}
+	if !manifest.HasSecrets() || !manifest.Secrets.Cache.IsEnabled() {
+		return
+	}
+
+	mgr := newSecretManager(services.InMemory, services.FS, services.Runner, generatedDir, log)
+	outcome, syncErr := mgr.EnsureFresh(ctx, manifest)
+	switch outcome.Status {
+	case secrets.EnsureStatusSkipped, secrets.EnsureStatusFresh:
+		return
+	case secrets.EnsureStatusNonInteractive:
+		log.Warn(logger.Message("Skipping automatic 1Password secret sync in non-interactive shell; run \"dotfiles secrets sync\" to refresh the encrypted cache."))
+		return
+	case secrets.EnsureStatusSynced:
+		if syncErr != nil {
+			var saveErr *secrets.CacheSaveError
+			if errors.As(syncErr, &saveErr) && errors.Is(syncErr, secrets.ErrKeyStoreUnavailable) {
+				log.Debug(logger.Message(fmt.Sprintf("Skipping encrypted secret cache after generate (%s): %v", saveErr.Backend, syncErr)))
+				return
+			}
+			log.Warn(logger.Message(fmt.Sprintf("Failed syncing 1Password secrets during generate (%v); run \"dotfiles secrets sync\" to retry.", syncErr)))
+			return
+		}
+		if outcome.Summary.CacheSaved {
+			log.Info(logger.Message(fmt.Sprintf("Synced %d secret(s) into encrypted cache (%s).", outcome.Summary.Resolved, outcome.Summary.CacheBackend)))
+		} else {
+			log.Info(logger.Message(fmt.Sprintf("Synced %d secret(s).", outcome.Summary.Resolved)))
+		}
+	}
 }
 
 // injectProfile makes the profile source the generated script. Only an existing
@@ -98,10 +148,16 @@ func injectProfile(log *logger.Logger, inj *shellinit.Injector, opts shellinit.I
 	}
 }
 
-var overwrite bool
+var (
+	overwrite   bool
+	skipSecrets bool
+)
 
 // overwriteUsage describes --overwrite on every command that generates.
 const overwriteUsage = "Overwrite conflicting files that were not created by the generator"
+
+// skipSecretsUsage describes --skip-secrets on generation commands.
+const skipSecretsUsage = "Skip syncing 1Password secrets into the local encrypted cache"
 
 // writeCLICompletion renders cobra's zsh completion for this binary and hands it to
 // the orchestrator, which places it where the generated main.zsh's fpath finds it.
@@ -116,4 +172,5 @@ func writeCLICompletion(ctx context.Context, services *Services) error {
 
 func init() {
 	stateGenerateCmd.Flags().BoolVar(&overwrite, "overwrite", false, "Overwrite conflicting files that were not created by the generator")
+	stateGenerateCmd.Flags().BoolVar(&skipSecrets, "skip-secrets", false, skipSecretsUsage)
 }

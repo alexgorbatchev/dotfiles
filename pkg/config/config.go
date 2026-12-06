@@ -166,6 +166,7 @@ type ProjectConfig struct {
 	Downloader DownloaderConfig `json:"downloader" yaml:"downloader"`
 	Features   FeaturesConfig   `json:"features" yaml:"features"`
 	AI         AIConfig         `json:"ai" yaml:"ai"`
+	Secrets    SecretsConfig    `json:"secrets" yaml:"secrets"`
 	// ConfigFileDir is the directory holding the configuration file this configuration
 	// was read from. It is what every relative setting is anchored to, and what
 	// `{configFileDir}` and `ctx.configFileDir` mean, so whoever evaluates a hook or
@@ -194,7 +195,7 @@ func (p *ProjectConfig) Validate() error {
 	if p.Paths.TargetDir == "" {
 		return fmt.Errorf("paths.targetDir is required")
 	}
-	return nil
+	return ValidateSecretsConfig(&p.Secrets)
 }
 
 // BinaryConfig defines settings for pattern-based binary execution detection.
@@ -300,12 +301,13 @@ func (ss *ShellScript) Validate() error {
 
 // ShellTypeConfig structures scripts, aliases, environment fields, functions, PATH extensions, and completions.
 type ShellTypeConfig struct {
-	Scripts     []ShellScript     `json:"scripts,omitempty" yaml:"scripts,omitempty"`
-	Aliases     map[string]string `json:"aliases,omitempty" yaml:"aliases,omitempty"`
-	Env         map[string]string `json:"env,omitempty" yaml:"env,omitempty"`
-	Functions   map[string]string `json:"functions,omitempty" yaml:"functions,omitempty"`
-	Paths       []interface{}     `json:"paths,omitempty" yaml:"paths,omitempty"`
-	Completions interface{}       `json:"completions,omitempty" yaml:"completions,omitempty"`
+	Scripts     []ShellScript           `json:"scripts,omitempty" yaml:"scripts,omitempty"`
+	Aliases     map[string]string       `json:"aliases,omitempty" yaml:"aliases,omitempty"`
+	Env         map[string]string       `json:"env,omitempty" yaml:"env,omitempty"`
+	SecretEnv   map[string]SecretEnvRef `json:"secretEnv,omitempty" yaml:"secretEnv,omitempty"`
+	Functions   map[string]string       `json:"functions,omitempty" yaml:"functions,omitempty"`
+	Paths       []interface{}           `json:"paths,omitempty" yaml:"paths,omitempty"`
+	Completions interface{}             `json:"completions,omitempty" yaml:"completions,omitempty"`
 }
 
 // Validate asserts nested elements of ShellTypeConfig.
@@ -313,6 +315,17 @@ func (stc *ShellTypeConfig) Validate() error {
 	for _, s := range stc.Scripts {
 		if err := s.Validate(); err != nil {
 			return err
+		}
+	}
+	for k, ref := range stc.SecretEnv {
+		if err := ValidateSecretEnvVarName(k); err != nil {
+			return err
+		}
+		if err := ref.Validate(); err != nil {
+			return fmt.Errorf("secret env %q: %w", k, err)
+		}
+		if _, exists := stc.Env[k]; exists {
+			return fmt.Errorf("env variable %q cannot be defined in both env and secretEnv", k)
 		}
 	}
 	return nil
@@ -669,6 +682,10 @@ func ValidateToolConfigs(tools []*ToolConfig, projCfg *ProjectConfig) error {
 		}
 	}
 
+	if err := validateToolSecretsWithProject(sorted, projCfg); err != nil {
+		return err
+	}
+
 	if err := validateFileClaims(sorted, projCfg); err != nil {
 		return fmt.Errorf("conflicting tool configurations: %w", err)
 	}
@@ -840,6 +857,16 @@ func (stc *ShellTypeConfig) Merge(override *ShellTypeConfig) {
 		}
 		for k, v := range override.Env {
 			stc.Env[k] = v
+			delete(stc.SecretEnv, k)
+		}
+	}
+	if len(override.SecretEnv) > 0 {
+		if stc.SecretEnv == nil {
+			stc.SecretEnv = make(map[string]SecretEnvRef)
+		}
+		for k, v := range override.SecretEnv {
+			stc.SecretEnv[k] = v
+			delete(stc.Env, k)
 		}
 	}
 	if len(override.Functions) > 0 {

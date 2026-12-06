@@ -16,7 +16,7 @@ Main CLI entrypoint, Cobra subcommands, and service bootstrap.
 
 - Use `.tmp/` inside the project folder for temporary scripts and manual sandboxing. Go test sandboxes may use the OS temporary directory under the test-only exception in the root `AGENTS.md`; keep automatic cleanup scoped to the owning test.
 - Set strict execution timeouts on subprocesses (max 1m for CLI generation runs). The interactive AI harness `tool make` starts is the exception (see `pkg/harness/AGENTS.md`).
-- Command structure follows subject-first noun-verb hierarchy (`tool`, `path`, `shell`, `venv`, `state`, `cache`, `dashboard`, `skill`, `self`).
+- Command structure follows subject-first noun-verb hierarchy (`tool`, `path`, `shell`, `secrets`, `venv`, `state`, `cache`, `dashboard`, `skill`, `self`).
 - `cache clear` retains downloads for recorded installed versions and bypasses `--prune-cache=false`; `--dry-run` skips cleanup. Keep command and flag documentation synchronized in the embedded skill's CLI reference.
 - Root-level aliases in `root_aliases.go` (`generate`, `pull`, `install`, `update`, `version`) delegate directly to their domain subcommands (`state generate`, `state pull`, `tool install`, `tool update`, `self version`) and are kept hidden from `--help` to preserve the clean domain hierarchy.
 - Command files must strictly follow domain naming: `cmd/dotfiles/<subject>.go` for domain parents and `cmd/dotfiles/<subject>_<verb>.go` for child subcommands. File names must strictly match what is inside.
@@ -58,6 +58,7 @@ Main CLI entrypoint, Cobra subcommands, and service bootstrap.
 - `skill` prints the single embedded `dotfiles` skill verbatim to stdout in both output modes, without loading a configuration or listing installed skills. It accepts no positional arguments or command-specific flags. `skill copy <path>` exports only the `dotfiles/` folder and its references.
 - Every command that calls `BootstrapServices` must `defer services.Close()`, never `services.DB.Close()`: `Close` also stops the `DEV_PROXY` caching proxy that the bootstrap owns (`devproxy.go`). A command with its own outbound HTTP and no `Services` (`upgrade`) calls `startDevProxy` itself; one with `Services` uses `services.HTTPClient` when it is non-nil.
 - `BootstrapServices` uses `fs.NewDryRunFS` for its in-memory filesystem mode: dry runs and CLI fixture tests can read existing source/destination content while all writes stay in memory. It uses `db.NewSnapshot` for `--dry-run` so installed tools and recorded file operations remain visible without writing to the live registry. In-memory unit tests without `--dry-run` still start with an empty registry.
+- `secrets env --manifest <path>` bypasses `BootstrapServices`, TypeScript/Goja loading, and SQLite for fast shell startup; in-process `go test` runs (wired via `secrets_test_helpers_test.go`) keep encryption keys in per-directory `MemoryKeyStore` instances rather than touching the host OS keyring unless `DOTFILES_E2E_USE_REAL_KEYSTORE=true` is set.
 
 ## Local gotchas
 

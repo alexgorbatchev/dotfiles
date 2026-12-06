@@ -411,3 +411,119 @@ func TestDetectConflicts_SortingTiebreakers(t *testing.T) {
 		t.Fatalf("expected multiple conflicts for sorting test, got %d", len(conflicts))
 	}
 }
+
+func TestDetectConflicts_SecretEnvCollisions(t *testing.T) {
+	t.Run("identical shared secret ref does not conflict", func(t *testing.T) {
+		tools := []*config.ToolConfig{
+			{
+				Name:           "gh",
+				ConfigFilePath: "/home/user/dotfiles/tools/gh.tool.ts",
+				ShellConfigs: &config.ShellConfigs{
+					Zsh: &config.ShellTypeConfig{
+						SecretEnv: map[string]config.SecretEnvRef{
+							"GH_TOKEN": {Provider: config.SecretProviderOnePassword, Ref: "op://Personal/GitHub/token", Account: "personal"},
+						},
+					},
+				},
+			},
+			{
+				Name:           "copilot",
+				ConfigFilePath: "/home/user/dotfiles/tools/copilot.tool.ts",
+				ShellConfigs: &config.ShellConfigs{
+					Zsh: &config.ShellTypeConfig{
+						SecretEnv: map[string]config.SecretEnvRef{
+							"GH_TOKEN": {Provider: config.SecretProviderOnePassword, Ref: "op://Personal/GitHub/token", Account: "personal"},
+						},
+					},
+				},
+			},
+		}
+
+		conflicts := DetectConflicts(tools, "/home/user/dotfiles")
+		if len(conflicts) != 0 {
+			t.Fatalf("expected 0 conflicts for identical shared op() ref, got %+v", conflicts)
+		}
+	})
+
+	t.Run("differing secret refs or mixed secret vs plain env warns", func(t *testing.T) {
+		tools := []*config.ToolConfig{
+			{
+				Name:           "tool-a",
+				ConfigFilePath: "/home/user/dotfiles/tools/tool-a.tool.ts",
+				ShellConfigs: &config.ShellConfigs{
+					Zsh: &config.ShellTypeConfig{
+						SecretEnv: map[string]config.SecretEnvRef{
+							"API_KEY": {Provider: config.SecretProviderOnePassword, Ref: "op://Dev/A/key"},
+						},
+						Env: map[string]string{
+							"MIXED": "plain",
+						},
+					},
+				},
+			},
+			{
+				Name:           "tool-b",
+				ConfigFilePath: "/home/user/dotfiles/tools/tool-b.tool.ts",
+				ShellConfigs: &config.ShellConfigs{
+					Zsh: &config.ShellTypeConfig{
+						SecretEnv: map[string]config.SecretEnvRef{
+							"API_KEY": {Provider: config.SecretProviderOnePassword, Ref: "op://Dev/B/key"},
+							"MIXED":   {Provider: config.SecretProviderOnePassword, Ref: "op://Dev/Mixed/val"},
+						},
+					},
+				},
+			},
+		}
+
+		conflicts := DetectConflicts(tools, "/home/user/dotfiles")
+		if len(conflicts) != 2 {
+			t.Fatalf("expected 2 secret env conflicts, got %d: %+v", len(conflicts), conflicts)
+		}
+		for _, c := range conflicts {
+			if c.Kind != ConflictSecretEnvCollision {
+				t.Errorf("unexpected conflict kind %q: %+v", c.Kind, c)
+			}
+		}
+	})
+
+	t.Run("implicit default account matches explicit same account and different shells do not collide", func(t *testing.T) {
+		projCfg := &config.ProjectConfig{
+			Paths: config.PathsConfig{DotfilesDir: "/home/user/dotfiles"},
+			Secrets: config.SecretsConfig{
+				OnePassword: config.OnePasswordConfig{Account: "work"},
+			},
+		}
+		tools := []*config.ToolConfig{
+			{
+				Name:           "tool-implicit",
+				ConfigFilePath: "/home/user/dotfiles/tools/tool-implicit.tool.ts",
+				ShellConfigs: &config.ShellConfigs{
+					Zsh: &config.ShellTypeConfig{
+						SecretEnv: map[string]config.SecretEnvRef{
+							"API_KEY": {Provider: config.SecretProviderOnePassword, Ref: "op://Work/API/key"},
+						},
+					},
+					Bash: &config.ShellTypeConfig{
+						Env: map[string]string{"API_KEY": "bash-plain"},
+					},
+				},
+			},
+			{
+				Name:           "tool-explicit",
+				ConfigFilePath: "/home/user/dotfiles/tools/tool-explicit.tool.ts",
+				ShellConfigs: &config.ShellConfigs{
+					Zsh: &config.ShellTypeConfig{
+						SecretEnv: map[string]config.SecretEnvRef{
+							"API_KEY": {Provider: config.SecretProviderOnePassword, Ref: "op://Work/API/key", Account: "work"},
+						},
+					},
+				},
+			},
+		}
+
+		conflicts := DetectConflictsWithConfig(tools, projCfg)
+		if len(conflicts) != 0 {
+			t.Fatalf("expected 0 conflicts when implicit default account matches explicit account and shells differ, got %+v", conflicts)
+		}
+	})
+}

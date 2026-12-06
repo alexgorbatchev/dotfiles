@@ -1,4 +1,4 @@
-import { defineTool } from "@alexgorbatchev/dotfiles";
+import { defineTool, op } from "@alexgorbatchev/dotfiles";
 import { expectError } from "tsd";
 
 // Valid: setting normal environment variables
@@ -42,3 +42,7 @@ defineTool((install) =>
 
 // Invalid: PATH inside .shell().env() must be rejected
 expectError(defineTool((install) => install().shell((shell) => shell.env({ PATH: "/usr/bin" }))));
+
+// Invalid: PATH with op() must also be rejected
+expectError(defineTool((install) => install().zsh((shell) => shell.env({ PATH: op("op://Vault/Item/field") }))));
+expectError(defineTool((install) => install().shell((shell) => shell.env({ PATH: op("op://Vault/Item/field") }))));

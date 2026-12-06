@@ -8,6 +8,7 @@ import (
 
 	"github.com/alexgorbatchev/dotfiles/pkg/config"
 	"github.com/alexgorbatchev/dotfiles/pkg/logger"
+	"github.com/alexgorbatchev/dotfiles/pkg/secrets"
 )
 
 // ConflictKind distinguishes the category of cross-tool conflict.
@@ -19,6 +20,7 @@ const (
 	ConflictAliasCollision        ConflictKind = "alias_collision"
 	ConflictFunctionCollision     ConflictKind = "function_collision"
 	ConflictBinaryCollision       ConflictKind = "binary_collision"
+	ConflictSecretEnvCollision    ConflictKind = "secret_env_collision"
 )
 
 // Conflict describes a detected configuration conflict between tools.
@@ -61,6 +63,17 @@ type binEntry struct {
 	shim bool
 }
 
+type envEntry struct {
+	toolName   string
+	configPath string
+	shell      string
+	name       string
+	isSecret   bool
+	value      string
+	ref        string
+	account    string
+}
+
 // formatToolOrigin returns the tool's relative config file path if possible, or config path, or tool name.
 func formatToolOrigin(toolName, configPath, dotfilesDir string) string {
 	if configPath != "" {
@@ -76,14 +89,34 @@ func formatToolOrigin(toolName, configPath, dotfilesDir string) string {
 
 // DetectConflicts scans tool configurations for cross-tool shell and binary conflicts.
 func DetectConflicts(tools []*config.ToolConfig, dotfilesDir ...string) []Conflict {
+	var projCfg *config.ProjectConfig
+	if len(dotfilesDir) > 0 && dotfilesDir[0] != "" {
+		projCfg = &config.ProjectConfig{
+			Paths: config.PathsConfig{DotfilesDir: dotfilesDir[0]},
+		}
+	}
+	return DetectConflictsWithConfig(tools, projCfg)
+}
+
+// DetectConflictsWithConfig scans tool configurations using projCfg for origin formatting
+// and effective 1Password default-account normalization across tools.
+func DetectConflictsWithConfig(tools []*config.ToolConfig, projCfg *config.ProjectConfig) []Conflict {
 	var dotDir string
-	if len(dotfilesDir) > 0 {
-		dotDir = dotfilesDir[0]
+	var opCfg config.OnePasswordConfig
+	if projCfg != nil {
+		dotDir = projCfg.Paths.DotfilesDir
+		opCfg = projCfg.Secrets.OnePassword
+	}
+
+	type envKey struct {
+		shell string
+		name  string
 	}
 
 	var aliases []aliasEntry
 	var functions []funcEntry
 	var binaries []binEntry
+	envsByKey := make(map[envKey][]envEntry)
 
 	shells := []string{"zsh", "bash", "powershell"}
 
@@ -139,6 +172,37 @@ func DetectConflicts(tools []*config.ToolConfig, dotfilesDir ...string) []Confli
 					shell:      sh,
 					name:       funcName,
 					value:      funcVal,
+				})
+			}
+
+			for envName, envVal := range stc.Env {
+				if envName == "" {
+					continue
+				}
+				k := envKey{shell: sh, name: envName}
+				envsByKey[k] = append(envsByKey[k], envEntry{
+					toolName:   tool.Name,
+					configPath: tool.ConfigFilePath,
+					shell:      sh,
+					name:       envName,
+					isSecret:   false,
+					value:      envVal,
+				})
+			}
+
+			for envName, secretRef := range stc.SecretEnv {
+				if envName == "" {
+					continue
+				}
+				k := envKey{shell: sh, name: envName}
+				envsByKey[k] = append(envsByKey[k], envEntry{
+					toolName:   tool.Name,
+					configPath: tool.ConfigFilePath,
+					shell:      sh,
+					name:       envName,
+					isSecret:   true,
+					ref:        secretRef.Ref,
+					account:    secrets.EffectiveRefAccount(opCfg, secretRef.Account),
 				})
 			}
 		}
@@ -285,6 +349,50 @@ func DetectConflicts(tools []*config.ToolConfig, dotfilesDir ...string) []Confli
 		}
 	}
 
+	// 6. Secret env collisions: Two tools define the same (shell, envName) differently when at
+	// least one is secret-backed. Identical op(ref, effectiveAccount) declarations deduplicate cleanly.
+	for _, bucket := range envsByKey {
+		for i := 0; i < len(bucket); i++ {
+			for j := i + 1; j < len(bucket); j++ {
+				e1 := bucket[i]
+				e2 := bucket[j]
+				if e1.toolName == e2.toolName {
+					continue
+				}
+				if !e1.isSecret && !e2.isSecret {
+					continue
+				}
+				if e1.isSecret && e2.isSecret && e1.ref == e2.ref && e1.account == e2.account {
+					continue
+				}
+				origin2 := formatToolOrigin(e2.toolName, e2.configPath, dotDir)
+				var msg string
+				if e1.isSecret && e2.isSecret {
+					msg = fmt.Sprintf("secret env %q (%s) collides with secret env (%s) from %s", e1.name, e1.ref, e2.ref, origin2)
+				} else {
+					msg = fmt.Sprintf("env variable %q collides with declaration from %s", e1.name, origin2)
+				}
+				key := fmt.Sprintf("secret_env_collision:%s:%s:%s:%s", e1.toolName, e2.toolName, e1.shell, e1.name)
+				if !seenKeys[key] {
+					seenKeys[key] = true
+					conflicts = append(conflicts, Conflict{
+						Kind:        ConflictSecretEnvCollision,
+						ToolName:    e1.toolName,
+						ConfigPath:  e1.configPath,
+						Name:        e1.name,
+						Shell:       e1.shell,
+						Value:       e1.ref,
+						OtherTool:   e2.toolName,
+						OtherConfig: e2.configPath,
+						OtherShell:  e2.shell,
+						OtherValue:  e2.ref,
+						Message:     msg,
+					})
+				}
+			}
+		}
+	}
+
 	// Sort conflicts deterministically by ToolName, Kind, Shell, Name, OtherTool
 	sort.Slice(conflicts, func(i, j int) bool {
 		c1, c2 := conflicts[i], conflicts[j]
@@ -308,11 +416,7 @@ func DetectConflicts(tools []*config.ToolConfig, dotfilesDir ...string) []Confli
 
 // WarnConflicts detects cross-tool configuration conflicts and logs actionable warnings.
 func (o *Orchestrator) WarnConflicts(tools []*config.ToolConfig, projCfg *config.ProjectConfig) {
-	var dotDir string
-	if projCfg != nil {
-		dotDir = projCfg.Paths.DotfilesDir
-	}
-	conflicts := DetectConflicts(tools, dotDir)
+	conflicts := DetectConflictsWithConfig(tools, projCfg)
 	for _, c := range conflicts {
 		o.logger.WithTag(c.ToolName).Warn(logger.Message(c.Message))
 	}

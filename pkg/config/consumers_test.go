@@ -77,6 +77,17 @@ func acceptedProjectKeys(t *testing.T) []string {
 			}
 		case "ai":
 			appendLeaves(section, aiKeys)
+		case "secrets":
+			for _, child := range secretsKeys {
+				switch child {
+				case "onePassword":
+					appendLeaves(section+"."+child, onePasswordKeys)
+				case "cache":
+					appendLeaves(section+"."+child, cacheKeys)
+				default:
+					t.Fatalf("acceptedProjectKeys has no expansion for accepted configuration object %q", section+"."+child)
+				}
+			}
 		default:
 			t.Fatalf("acceptedProjectKeys has no expansion for accepted configuration section %q", section)
 		}
@@ -125,6 +136,14 @@ var projectConfigConsumers = map[string]string{
 	"features.catalog.filePath": "",
 
 	"ai.harness": "harness.Argv, the command tool make runs",
+
+	"secrets.onePassword.command": "pkg/secrets OnePasswordConfig.EffectiveCommand, op CLI executable",
+	"secrets.onePassword.mode":    "pkg/secrets OnePasswordProvider and config.ValidateToolConfigs, auth mode",
+	"secrets.onePassword.account": "pkg/secrets OnePasswordProvider, default 1Password account shorthand/UUID",
+	"secrets.onePassword.prompt":  "pkg/secrets Manager, interactive prompt allowance",
+	"secrets.onePassword.timeout": "pkg/secrets OnePasswordProvider, op invocation timeout",
+	"secrets.cache.enabled":       "pkg/secrets EncryptedCache and Manager, encrypted secret caching toggle",
+	"secrets.cache.ttl":           "pkg/secrets EncryptedCache and Manager, cache expiration duration in ms",
 
 	"cargo.userAgent":               "installer.CargoSettings.UserAgent, sent with crates.io and Cargo.toml requests",
 	"cargo.cratesIo.host":           "installer.CargoSettings.CratesIO.Host, the crates.io site root CargoInstaller queries under /api/v1/crates",

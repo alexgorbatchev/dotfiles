@@ -5,7 +5,9 @@ import type {
   IConfigContext,
   AsyncConfigureTool,
   IFileStats,
+  IOnePasswordRefOptions,
   IPathModule,
+  ISecretEnvRef,
   ISystemInfo,
   ShellStrings,
 } from "./dsl-types";
@@ -1168,10 +1170,39 @@ export function defineTool(callback: AsyncConfigureTool, plugins: RuntimePlugin[
     shConfig["scripts"] = shScripts;
 
     return {
-      env(map: Record<string, string>) {
+      env(map: Record<string, unknown>) {
+        if (map === null || typeof map !== "object" || Array.isArray(map)) {
+          throw new Error("shell.env() expects an object mapping variable names to strings or op() references");
+        }
         const envMap = (shConfig["env"] || {}) as Record<string, string>;
-        Object.assign(envMap, map);
-        shConfig["env"] = envMap;
+        const secretEnvMap = (shConfig["secretEnv"] || {}) as Record<string, unknown>;
+        for (const key of Object.keys(map)) {
+          const val = map[key];
+          if (typeof val === "string") {
+            envMap[key] = val;
+            delete secretEnvMap[key];
+          } else if (
+            val !== null &&
+            typeof val === "object" &&
+            !Array.isArray(val) &&
+            (val as Record<string, unknown>)["__dotfilesSecret"] !== undefined
+          ) {
+            secretEnvMap[key] = val;
+            delete envMap[key];
+          } else {
+            throw new Error(`env variable ${JSON.stringify(key)} must be a string or op(...) secret reference`);
+          }
+        }
+        if (Object.keys(envMap).length > 0) {
+          shConfig["env"] = envMap;
+        } else {
+          delete shConfig["env"];
+        }
+        if (Object.keys(secretEnvMap).length > 0) {
+          shConfig["secretEnv"] = secretEnvMap;
+        } else {
+          delete shConfig["secretEnv"];
+        }
         return this;
       },
       alias(map: Record<string, string>) {
@@ -1235,7 +1266,7 @@ export function defineTool(callback: AsyncConfigureTool, plugins: RuntimePlugin[
 
   function createMultiShellBuilder(builders: ShellBuilder[]) {
     return {
-      env(map: Record<string, string>) {
+      env(map: Record<string, unknown>) {
         for (const b of builders) b.env(map);
         return this;
       },
@@ -1334,9 +1365,40 @@ export function defineTool(callback: AsyncConfigureTool, plugins: RuntimePlugin[
 
 export const dedentTemplate = dedentString;
 
+/**
+ * Declares a 1Password secret reference (`op://vault/item[/section]/field`) for use in `shell.env()`.
+ */
+export function op(ref: string, options?: IOnePasswordRefOptions): ISecretEnvRef {
+  if (typeof ref !== "string") {
+    throw new Error("op() requires a string op:// secret reference as its first argument");
+  }
+  const entry: Record<string, unknown> = { __dotfilesSecret: "1password", ref };
+  if (options !== undefined) {
+    const proto = options !== null && typeof options === "object" ? Object.getPrototypeOf(options) : undefined;
+    if (options === null || typeof options !== "object" || (proto !== Object.prototype && proto !== null)) {
+      throw new Error("op() options must be a plain object");
+    }
+    const opts = options as Record<string, unknown>;
+    for (const key of Object.keys(opts)) {
+      if (key !== "account" && key !== "optional") {
+        throw new Error(`unknown option ${JSON.stringify(key)} in op(): expected only "account" or "optional"`);
+      }
+    }
+    if (opts["account"] !== undefined && typeof opts["account"] !== "string") {
+      throw new Error('op() option "account" must be a string');
+    }
+    if (opts["optional"] !== undefined && typeof opts["optional"] !== "boolean") {
+      throw new Error('op() option "optional" must be a boolean');
+    }
+    copyDeclaredOptions(entry, opts, ["account", "optional"]);
+  }
+  return entry as unknown as ISecretEnvRef;
+}
+
 // Ensure global registration
 getGlobals()["defineConfig"] = defineConfig;
 getGlobals()["defineTool"] = defineTool;
+getGlobals()["op"] = op;
 // Go calls this when an installation reaches a lifecycle event.
 getGlobals()["__invokeHook"] = invokeHook;
 // Go calls this when an installer needs a function-valued install parameter.

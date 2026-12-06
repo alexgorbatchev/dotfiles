@@ -43,7 +43,21 @@ func Quote(word string) string {
 func isASCIIControl(r rune) bool { return r < 0x20 || r == 0x7f }
 
 // QuotePowerShell returns word as a literal PowerShell argument. Single-quoted
-// strings preserve dollar signs, backticks and backslashes; apostrophes double.
+// strings preserve dollar signs, backticks and backslashes; ASCII apostrophes
+// and all Unicode single-quote delimiters recognized by PowerShell are doubled.
 func QuotePowerShell(word string) string {
-	return "'" + strings.ReplaceAll(word, "'", "''") + "'"
+	var b strings.Builder
+	b.Grow(len(word) + 2)
+	b.WriteByte('\'')
+	for _, r := range word {
+		switch r {
+		case '\'', '\u2018', '\u2019', '\u201a', '\u201b':
+			b.WriteRune(r)
+			b.WriteRune(r)
+		default:
+			b.WriteRune(r)
+		}
+	}
+	b.WriteByte('\'')
+	return b.String()
 }

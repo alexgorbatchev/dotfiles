@@ -89,6 +89,12 @@ func runCommandContext(ctx context.Context, args ...string) (commandOutput, erro
 	dashboardHost = "127.0.0.1"
 	dashboardPort = 8080
 	logTailLines = 50
+	overwrite = false
+	skipSecrets = false
+	secretsEnvShell = ""
+	secretsEnvManifest = ""
+	secretsEnvRefresh = false
+	secretsStatusJSON = false
 
 	resetFlags(rootCmd)
 	defer resetContext(rootCmd)

@@ -3,13 +3,13 @@ name: dotfiles
 description: >-
   .tool.ts configuration files, defineTool, install(), dotfiles.config.ts, defineConfig,
   installation methods (github-release, gitea-release, brew, cargo, npm, uv, curl-script, curl-tar, curl-binary, dmg, pkg, manual, zsh-plugin, apt, dnf, pacman),
-  declarative file management (blocks, templates, ensureDir, symlinks, copies), shell integration (aliases, functions, completions, env, sourceFile),
+  declarative file management (blocks, templates, ensureDir, symlinks, copies), shell integration (aliases, functions, completions, env, 1Password secrets via op(), sourceFile),
   typed project plugins, hooks (before-install, after-download, after-extract, after-install),
   platform overrides, virtual environments, shim generation, local development builds, dotfiles management.
 author: alexgorbatchev
 metadata:
   created_on: 2026-03-04 19:29
-  last_modified: 2026-12-04 21:13
+  last_modified: 2026-12-06 00:01
   status: current
 ---
 
@@ -51,6 +51,8 @@ Print this skill with `dotfiles skill`. To access the bundled reference files lo
 use [`dotfiles skill copy`](references/getting-started/cli-reference.md#dotfiles-skill-copy-path).
 
 Manage downloaded archives with [`dotfiles cache clear`](references/getting-started/cli-reference.md#dotfiles-cache-clear).
+
+For 1Password-backed shell environment secrets (`op()`), see [Shell Integration](references/api-reference/shell-integration.md#1password-secrets), [Project Configuration](references/configuration/project-configuration.md#secrets), and [`dotfiles secrets`](references/getting-started/cli-reference.md#dotfiles-secrets).
 
 For local builds and bootstrap scripts, read [Development Tools](references/getting-started/tool-dev.md).
 Register development builds through that workflow so maintenance can preserve them.
