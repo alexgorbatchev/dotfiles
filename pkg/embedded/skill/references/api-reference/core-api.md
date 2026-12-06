@@ -11,6 +11,7 @@ import {
   dedentTemplate, // Alias of dedentString for tagged template dedenting
   defineConfig, // Create project configuration
   defineTool, // Create tool configurations
+  op, // 1Password secret reference for shell.env() (see shell-integration.md)
   Platform, // Platform enum for cross-platform configs
 } from "@alexgorbatchev/dotfiles";
 

@@ -28,6 +28,13 @@ dotfiles path get binaries
 dotfiles shell init zsh
 dotfiles shell audit
 
+# 1Password-backed shell secrets
+dotfiles secrets status
+dotfiles secrets sync
+dotfiles secrets load
+dotfiles secrets env --shell zsh
+dotfiles secrets clear
+
 # Isolated dotfiles virtual environments
 dotfiles venv list
 dotfiles venv create myenv
@@ -401,6 +408,40 @@ Existing files can also be inspected with [`--dry-run`](#global-flags).
 
 ---
 
+### `dotfiles secrets`
+
+Manage 1Password-backed shell environment variables declared with [`op()`](../api-reference/shell-integration.md#1password-secrets) and configured via [`secrets`](../configuration/project-configuration.md#secrets).
+
+#### `dotfiles secrets status`
+
+Reports `op` CLI availability, authentication mode, encrypted cache state (`fresh`, `empty`, `stale`, `expired`, `locked`, `unavailable`, `disabled`, `corrupt`), and declared secret variables without ever printing secret values.
+
+- `--json`: Output secret status report in JSON format.
+
+#### `dotfiles secrets sync`
+
+Evaluates the configuration, writes `.generated/secrets-manifest.json`, resolves all declared `op://` references via `op` CLI, and updates `.generated/cache/secrets.enc` with the encryption key stored in the OS keyring (exits nonzero if cache persistence fails). Accepts `--dry-run` (reports planned secret count without invoking `op`).
+
+#### `dotfiles secrets load`
+
+Loads declared secrets into the current interactive shell session via the generated `dotfiles()` shell wrapper (`--shell <zsh|bash|powershell>`, `--refresh`). Fails with an `eval` hint if called outside the generated wrapper.
+
+#### `dotfiles secrets env`
+
+Emits quoted shell `export` (Zsh/Bash) or `$env:` (PowerShell) statements plus `__DOTFILES_SECRETS_HASH` and `__DOTFILES_SECRETS_AUTH` on stdout, serving from `.generated/cache/secrets.enc` when fresh or falling back to `op` when permitted (on partial batch failure, emits resolved exports without completion markers and exits nonzero).
+
+- `--shell <shell>`: Target shell (`zsh`, `bash`, `powershell`; auto-detected from `$SHELL` when omitted).
+- `--manifest <path>`: Read `.generated/secrets-manifest.json` directly, bypassing TypeScript/Goja configuration loading and SQLite (fast path used at shell startup).
+- `--refresh`: Bypass the encrypted local cache and re-fetch values from 1Password.
+
+#### `dotfiles secrets clear`
+
+_(Alias: `lock`)_
+
+Removes the encryption key from the OS keyring and deletes `.generated/cache/secrets.enc`. Skipped when `--dry-run` is set.
+
+---
+
 ### `dotfiles venv`
 
 Manages isolated dotfiles environments -- a directory with its own `dotfiles.config.ts`, `tools/` and `XDG_CONFIG_HOME`, activated by prepending its bin directory to PATH. See [virtual-environments.md](../configuration/virtual-environments.md). It is the dotfiles equivalent of a Python virtual environment, not a Python one.
@@ -434,6 +475,7 @@ _(Alias: `g`, Root shortcuts: `dotfiles generate`, `dotfiles g`)_
 Writes the shims, symlinks, copies, shell initialization scripts and completions the configuration calls for, and removes the artifacts of declarations that have gone.
 
 - `--overwrite`: Replace files that the generator did not create, instead of leaving them in place. See [`shell audit`](#dotfiles-shell-audit) for finding them first.
+- `--skip-secrets`: Skip post-generation synchronization of `.generated/cache/secrets.enc` (still writes `.generated/secrets-manifest.json` and shell loaders).
 
 #### `dotfiles state pull`
 
@@ -447,6 +489,7 @@ Updates the configuration from its git repository, then runs [`state generate`](
 - git's output is logged on stderr, prefixed with `|`, at the default log level; `--quiet` hides it. git runs attached to the terminal without a timeout, so it can ask for credentials or an SSH key passphrase.
 - `--dry-run` checks that the configuration is in a git repository, skips the pull, and simulates generation against the current checkout.
 - `--overwrite`: Passed to generation; see [`state generate`](#dotfiles-state-generate).
+- `--skip-secrets`: Passed to generation; see [`state generate`](#dotfiles-state-generate).
 
 #### `dotfiles state diff [tool]`
 

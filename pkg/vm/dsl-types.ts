@@ -7,8 +7,10 @@ import type {
   DownloaderConfig,
   FeaturesConfig,
   HostConfig,
+  OnePasswordConfig,
   PathsConfig,
   ProjectConfig,
+  SecretsConfig,
   ShellInstallConfig,
   SystemConfig,
   ToolConfig,
@@ -242,6 +244,60 @@ export interface ISystemConfig extends DeepPartial<SystemConfig> {}
 export interface IAIConfig extends DeepPartial<AIConfig> {}
 
 /**
+ * Authentication mode for 1Password CLI resolution.
+ */
+export type OnePasswordMode = "auto" | "account" | "service" | "connect";
+
+/**
+ * 1Password CLI resolution settings.
+ */
+export interface IOnePasswordConfig extends Omit<DeepPartial<OnePasswordConfig>, "mode"> {
+  /**
+   * Authentication mode ("auto", "account", "service", or "connect"). Defaults to "auto".
+   */
+  mode?: OnePasswordMode;
+}
+
+/**
+ * Secret provider and encrypted caching settings.
+ */
+export interface ISecretsConfig extends Omit<DeepPartial<SecretsConfig>, "onePassword"> {
+  /**
+   * 1Password CLI settings.
+   */
+  onePassword?: IOnePasswordConfig;
+}
+
+/**
+ * Options for `op(ref, options)` secret environment variable declarations.
+ */
+export interface IOnePasswordRefOptions {
+  /**
+   * 1Password account shorthand, email, or UUID. Disallowed when `secrets.onePassword.mode` is `"service"`.
+   */
+  account?: string;
+  /**
+   * When true, failure to resolve this secret emits a warning instead of failing the batch.
+   */
+  optional?: boolean;
+}
+
+/**
+ * 1Password secret reference descriptor returned by `op(...)` for `shell.env()`.
+ */
+export interface ISecretEnvRef {
+  readonly __dotfilesSecret: "1password";
+  readonly ref: string;
+  readonly account?: string;
+  readonly optional?: boolean;
+}
+
+/**
+ * Value accepted by `shell.env()`: a static string or an `op(...)` secret reference.
+ */
+export type ShellEnvValue = string | ISecretEnvRef;
+
+/**
  * Operating systems a project-level platform override can target.
  */
 export type PlatformMatchOS = "macos" | "linux" | "windows";
@@ -259,6 +315,13 @@ export type PlatformMatch =
   | { os: PlatformMatchOS; arch?: PlatformMatchArch }
   | { os?: PlatformMatchOS; arch: PlatformMatchArch };
 
+type ProjectConfigOverrides = Omit<DeepPartial<ProjectConfig>, "secrets"> & {
+  /**
+   * Secret provider and encrypted caching settings.
+   */
+  secrets?: ISecretsConfig;
+};
+
 /**
  * A partial project configuration folded into the base configuration when any of its
  * matchers matches the machine the CLI runs on (or the --platform/--arch target).
@@ -273,13 +336,13 @@ export interface IPlatformOverride {
    * The configuration sections to override. Objects merge recursively; every other
    * value replaces the base value.
    */
-  config: DeepPartial<ProjectConfig>;
+  config: ProjectConfigOverrides;
 }
 
 /**
  * Main project configuration structure returned by defineConfig callbacks.
  */
-export interface IProjectConfig extends DeepPartial<ProjectConfig> {
+export interface IProjectConfig extends ProjectConfigOverrides {
   /**
    * Platform-specific overrides of the configuration sections above.
    */
@@ -1365,7 +1428,7 @@ export interface IShellConfigurator<KnownFunctions extends string = never, P ext
    * **Note**: To modify PATH, use `shell.path()` instead. Setting PATH via
    * env() is prohibited to ensure proper deduplication.
    */
-  env<T extends Record<string, string>>(values: ShellPathGuard<T>): this;
+  env<T extends Record<string, ShellEnvValue>>(values: ShellPathGuard<T>): this;
   /**
    * Sets shell aliases.
    */

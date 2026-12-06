@@ -51,6 +51,7 @@ Monorepo for `@alexgorbatchev/dotfiles`. Go implementation (`pkg/`, `cmd/dotfile
 - Go proxy package: `pkg/proxy/` -> `pkg/proxy/AGENTS.md`
 - Go registry package: `pkg/registry/` -> `pkg/registry/AGENTS.md`
 - Go scaffold package: `pkg/scaffold/` -> `pkg/scaffold/AGENTS.md`
+- Go secrets package: `pkg/secrets/` -> `pkg/secrets/AGENTS.md`
 - Go shell package: `pkg/shell/` -> `pkg/shell/AGENTS.md`
 - Go shellinit package: `pkg/shellinit/` -> `pkg/shellinit/AGENTS.md`
 - Go shim package: `pkg/shim/` -> `pkg/shim/AGENTS.md`

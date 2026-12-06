@@ -28,6 +28,7 @@ func TestCommandsExecution(t *testing.T) {
 		{"--config", cfgPath, "tool", "check"},
 		{"--config", cfgPath, "tool", "list"},
 		{"--config", cfgPath, "path"},
+		{"--config", cfgPath, "secrets", "status"},
 		{"--config", cfgPath, "state", "log"},
 		{"--config", cfgPath, "tool", "validate"},
 		{"--config", cfgPath, "self", "version"},

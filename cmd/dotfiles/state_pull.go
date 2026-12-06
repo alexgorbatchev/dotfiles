@@ -129,4 +129,5 @@ func pathErrorCause(err error) error {
 
 func init() {
 	statePullCmd.Flags().BoolVar(&overwrite, "overwrite", false, overwriteUsage)
+	statePullCmd.Flags().BoolVar(&skipSecrets, "skip-secrets", false, skipSecretsUsage)
 }

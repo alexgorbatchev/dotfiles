@@ -58,6 +58,23 @@ export interface FeaturesConfig {
   catalog: CatalogConfig;
   shellInstall?: ShellInstallConfig;
 }
+export interface OnePasswordConfig {
+  command?: string;
+  mode?: string;
+  account?: string;
+  prompt?: boolean;
+  timeout?: number;
+}
+export interface SecretsConfig {
+  onePassword: OnePasswordConfig;
+  cache: CacheConfig;
+}
+export interface SecretEnvRef {
+  __dotfilesSecret: string;
+  ref: string;
+  account?: string;
+  optional?: boolean;
+}
 export interface AIConfig {
   harness?: string[];
 }
@@ -69,6 +86,7 @@ export interface ProjectConfig {
   downloader: DownloaderConfig;
   features: FeaturesConfig;
   ai: AIConfig;
+  secrets: SecretsConfig;
 }
 export interface BinaryConfig {
   name: string;
@@ -94,6 +112,7 @@ export interface ShellTypeConfig {
   scripts?: ShellScript[];
   aliases?: { [key: string]: string };
   env?: { [key: string]: string };
+  secretEnv?: { [key: string]: SecretEnvRef };
   functions?: { [key: string]: string };
   paths?: any[];
   completions?: any;

@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/alexgorbatchev/dotfiles/pkg/secrets"
 )
 
 // TestGenerateCommand_WritesCLICompletion covers the wiring in generate.go: after
@@ -129,4 +131,96 @@ func TestGenerateCommand_FailureLogsNameTheCause(t *testing.T) {
 		"["+profile+"] Failed shell profile injection: reading profile path: ",
 		"Failed to write CLI completion: writing CLI completion: ",
 	)
+}
+
+func TestGenerateCommand_SecretsManifestAndAutoSync(t *testing.T) {
+	p := newE2EProject(t, tsTools{
+		"openai": `install().zsh(s => s.env({ OPENAI_API_KEY: op("op://Dev/App/key") }))`,
+	})
+	const secretVal = "generate-hook-secret-val"
+	prov := &stubSecretProvider{
+		values: map[string]string{
+			"op://Dev/App/key": secretVal,
+		},
+	}
+
+	// 1. --skip-secrets writes manifest & main.zsh without syncing cache.
+	withSecretTestHooks(t, prov, true, func(string) string { return "" }, nil)
+	outSkip, err := p.run("state", "generate", "--skip-secrets")
+	if err != nil {
+		t.Fatalf("generate --skip-secrets: %v\n%s", err, outSkip.Combined)
+	}
+	if prov.calls != 0 {
+		t.Fatalf("expected 0 provider calls with --skip-secrets, got %d", prov.calls)
+	}
+	if _, err := os.Stat(secrets.ManifestPath(p.GeneratedDir)); err != nil {
+		t.Fatalf("expected manifest on disk: %v", err)
+	}
+	if _, err := os.Stat(secrets.CachePath(p.GeneratedDir)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("expected no cache file when --skip-secrets is set, got err=%v", err)
+	}
+	mainZsh, err := os.ReadFile(filepath.Join(p.GeneratedDir, "shell-scripts", "main.zsh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustContain(t, "main.zsh", string(mainZsh), secrets.HashEnvVar, "secrets env --shell zsh --manifest")
+	mustNotContain(t, "main.zsh", string(mainZsh), secretVal, "op://")
+
+	// 2. Non-interactive account mode warns without blocking on Touch ID.
+	withSecretTestHooks(t, prov, false, func(string) string { return "" }, nil)
+	outNonInt, err := p.run("state", "generate")
+	if err != nil {
+		t.Fatalf("generate non-interactive: %v\n%s", err, outNonInt.Combined)
+	}
+	if prov.calls != 0 {
+		t.Fatalf("expected 0 provider calls in non-interactive account mode, got %d", prov.calls)
+	}
+	mustContain(t, "stderr", outNonInt.Stderr, "Skipping automatic 1Password secret sync in non-interactive shell")
+
+	// 3. Interactive mode syncs once; repeating generate reuses already-fresh cache.
+	withSecretTestHooks(t, prov, true, func(string) string { return "" }, nil)
+	outSync, err := p.run("state", "generate")
+	if err != nil {
+		t.Fatalf("generate interactive: %v\n%s", err, outSync.Combined)
+	}
+	if prov.calls != 1 {
+		t.Fatalf("expected 1 provider call on first interactive generate, got %d", prov.calls)
+	}
+	mustContain(t, "stderr", outSync.Stderr, "Synced 1 secret(s) into encrypted cache")
+	mustNotContain(t, "output", outSync.Combined, secretVal)
+
+	outCached, err := p.run("state", "generate")
+	if err != nil {
+		t.Fatalf("second generate: %v\n%s", err, outCached.Combined)
+	}
+	if prov.calls != 1 {
+		t.Fatalf("expected cache reuse on second generate, got %d provider calls", prov.calls)
+	}
+
+	// 4. Failing provider logs a warning without failing `state generate`.
+	p.writeConfig(t, tsTools{
+		"openai": `install().zsh(s => s.env({ OPENAI_API_KEY: op("op://Dev/App/new-key") }))`,
+	}, "", "")
+	failProv := &stubSecretProvider{err: errors.New("1Password locked")}
+	withSecretTestHooks(t, failProv, true, func(string) string { return "" }, nil)
+	outWarn, err := p.run("state", "generate")
+	if err != nil {
+		t.Fatalf("expected state generate to warn rather than fail when secret sync errors: %v\n%s", err, outWarn.Combined)
+	}
+	mustContain(t, "stderr", outWarn.Stderr, "Failed syncing 1Password secrets during generate")
+
+	// 5. Failed GenerateTools skips post-generate secret sync cleanly.
+	p.writeConfig(t, tsTools{
+		"badtool": `install().template({ source: "does-not-exist.tmpl", target: "~/out.txt" }).zsh(s => s.env({ SECRET_ONE: op("op://Dev/App/key") }))`,
+	}, "", "")
+	skipOnFailProv := &stubSecretProvider{
+		values: map[string]string{"op://Dev/App/key": "should-not-run"},
+	}
+	withSecretTestHooks(t, skipOnFailProv, true, func(string) string { return "" }, nil)
+	if _, genErr := p.run("state", "generate"); genErr == nil {
+		t.Fatal("expected state generate to fail on missing template source")
+	}
+	if skipOnFailProv.calls != 0 {
+		t.Fatalf("expected post-generate secret sync to be skipped when GenerateTools fails, got %d calls", skipOnFailProv.calls)
+	}
 }

@@ -3,12 +3,14 @@ package orchestrator
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"sort"
 	"strings"
 
 	"github.com/alexgorbatchev/dotfiles/pkg/config"
+	"github.com/alexgorbatchev/dotfiles/pkg/secrets"
 	"github.com/alexgorbatchev/dotfiles/pkg/shell"
 	"github.com/alexgorbatchev/dotfiles/pkg/shellinit"
 	"github.com/alexgorbatchev/dotfiles/pkg/toolbatch"
@@ -45,8 +47,18 @@ func (o *Orchestrator) WithShellGenerationLock(ctx context.Context, projCfg *con
 func (o *Orchestrator) generateShellScriptsLocked(ctx context.Context, tools []*config.ToolConfig, projCfg *config.ProjectConfig) error {
 	shellScriptsDir := shellScriptsDirOf(projCfg)
 
+	manifestDir := projCfg.Paths.GeneratedDir
+	if manifestDir == "" {
+		manifestDir = filepath.Dir(shellScriptsDir)
+	}
+	manifestPath := secrets.ManifestPath(manifestDir)
+	manifest, err := secrets.BuildManifest(tools, projCfg)
+	if err != nil {
+		return fmt.Errorf("building secrets manifest: %w", err)
+	}
+
 	var failures toolbatch.Failures
-	err := o.reg.WithTx(ctx, func(tx *sql.Tx) error {
+	err = o.reg.WithTx(ctx, func(tx *sql.Tx) error {
 		fsys := o.getTrackedFS(ctx, tx, "system", "init")
 
 		// 1. Ensure directories exist
@@ -79,21 +91,9 @@ func (o *Orchestrator) generateShellScriptsLocked(ctx context.Context, tools []*
 			// 2. Dotfiles CLI Section
 			scriptLines = append(scriptLines, shellinit.GenerateSectionHeader("Dotfiles CLI"))
 			cliCmd := o.CliCommandForShell(sh, projCfg)
-			var wrapper string
-			if o.configFilePath != "" {
-				if sh == "powershell" {
-					wrapper = fmt.Sprintf("function dotfiles {\n  & %s --config %s $args\n}", cliCmd, shell.QuotePowerShell(o.configFilePath))
-				} else {
-					wrapper = fmt.Sprintf("dotfiles() {\n  %s --config %s \"$@\"\n}", cliCmd, shell.Quote(o.configFilePath))
-				}
-			} else {
-				if sh == "powershell" {
-					wrapper = fmt.Sprintf("function dotfiles {\n  & %s $args\n}", cliCmd)
-				} else {
-					wrapper = fmt.Sprintf("dotfiles() {\n  %s \"$@\"\n}", cliCmd)
-				}
-			}
-			scriptLines = append(scriptLines, wrapper)
+			hasShellSecrets := manifest.HasShell(sh)
+			varNames := secretVarNames(manifest.Shells[sh])
+			scriptLines = append(scriptLines, formatDotfilesShellWrapper(sh, cliCmd, o.configFilePath, hasShellSecrets, manifestPath, varNames))
 			scriptLines = append(scriptLines, "")
 
 			// 3. PATH Modifications Section
@@ -188,6 +188,10 @@ func (o *Orchestrator) generateShellScriptsLocked(ctx context.Context, tools []*
 						envLines = append(envLines, fmt.Sprintf("export %s=%q", k, vResolved))
 					}
 				}
+			}
+			if hasShellSecrets {
+				sm := manifest.Shells[sh]
+				envLines = append(envLines, formatShellSecretLoader(sh, cliCmd, manifestPath, sm.Hash, manifest.Secrets.OnePassword.EffectiveMode(), varNames))
 			}
 			if len(envLines) > 0 {
 				scriptLines = append(scriptLines, shellinit.GenerateSectionHeader("Environment Variables"))
@@ -431,7 +435,17 @@ func (o *Orchestrator) generateShellScriptsLocked(ctx context.Context, tools []*
 	if err != nil {
 		return err
 	}
-	return failures.Err()
+	var manifestErr error
+	if manifest.HasSecrets() {
+		if writeErr := secrets.WriteManifest(o.fs, manifestPath, manifest); writeErr != nil {
+			manifestErr = fmt.Errorf("writing secrets manifest: %w", writeErr)
+		}
+	} else {
+		if rmErr := secrets.RemoveManifest(o.fs, manifestPath); rmErr != nil {
+			manifestErr = fmt.Errorf("cleaning stale secrets manifest: %w", rmErr)
+		}
+	}
+	return errors.Join(manifestErr, failures.Err())
 }
 
 // resolveSourceFilePath turns a .sourceFile() argument into the absolute,
@@ -560,4 +574,207 @@ func (o *Orchestrator) CliCommandForShell(sh string, projCfg *config.ProjectConf
 		return name + "=" + quote(value) + " " + command
 	}
 	return command
+}
+
+func secretVarNames(sm secrets.ShellManifest) []string {
+	if len(sm.Vars) == 0 {
+		return nil
+	}
+	seen := make(map[string]struct{}, len(sm.Vars))
+	names := make([]string, 0, len(sm.Vars))
+	for _, v := range sm.Vars {
+		if v.Name == "" {
+			continue
+		}
+		if _, ok := seen[v.Name]; ok {
+			continue
+		}
+		seen[v.Name] = struct{}{}
+		names = append(names, v.Name)
+	}
+	sort.Strings(names)
+	return names
+}
+
+func formatClearSecretEnv(sh string, varNames []string) string {
+	targets := make([]string, 0, 2+len(varNames))
+	targets = append(targets, secrets.HashEnvVar, secrets.AuthEnvVar)
+	targets = append(targets, varNames...)
+	if sh == "powershell" {
+		psTargets := make([]string, 0, len(targets))
+		for _, name := range targets {
+			psTargets = append(psTargets, "Env:"+name)
+		}
+		return fmt.Sprintf("Remove-Item %s -ErrorAction SilentlyContinue", strings.Join(psTargets, ", "))
+	}
+	return fmt.Sprintf("unset %s", strings.Join(targets, " "))
+}
+
+func formatDotfilesShellWrapper(sh, cliCmd, configFilePath string, hasShellSecrets bool, manifestPath string, varNames []string) string {
+	var baseCall string
+	if sh == "powershell" {
+		if configFilePath != "" {
+			baseCall = fmt.Sprintf("& %s --config %s $args", cliCmd, shell.QuotePowerShell(configFilePath))
+		} else {
+			baseCall = fmt.Sprintf("& %s $args", cliCmd)
+		}
+		if !hasShellSecrets {
+			return fmt.Sprintf("function dotfiles {\n  %s\n}", baseCall)
+		}
+		return fmt.Sprintf(`function dotfiles {
+  if ($args.Count -ge 2 -and $args[0] -eq 'secrets' -and $args[1] -eq 'load' -and -not ($args -contains '-h' -or $args -contains '--help')) {
+    $__dotfiles_rest = if ($args.Count -gt 2) { $args[2..($args.Count - 1)] } else { @() }
+    %s
+    $__dotfiles_prev_enc = [Console]::OutputEncoding
+    $__dotfiles_rc = 0
+    try {
+      [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+      $__dotfiles_secrets_out = (& %s secrets env --shell powershell --manifest %s @__dotfiles_rest) -join "`+"`n"+`"
+      $__dotfiles_rc = $LASTEXITCODE
+    } finally {
+      [Console]::OutputEncoding = $__dotfiles_prev_enc
+    }
+    if ($__dotfiles_secrets_out) {
+      Invoke-Expression $__dotfiles_secrets_out
+    }
+    Remove-Variable __dotfiles_secrets_out, __dotfiles_rest, __dotfiles_prev_enc -ErrorAction SilentlyContinue
+    $global:LASTEXITCODE = $__dotfiles_rc
+    Remove-Variable __dotfiles_rc -ErrorAction SilentlyContinue
+    return
+  }
+  %s
+}`, formatClearSecretEnv(sh, varNames), cliCmd, shell.QuotePowerShell(filepath.ToSlash(manifestPath)), baseCall)
+	}
+
+	if configFilePath != "" {
+		baseCall = fmt.Sprintf("%s --config %s \"$@\"", cliCmd, shell.Quote(configFilePath))
+	} else {
+		baseCall = fmt.Sprintf("%s \"$@\"", cliCmd)
+	}
+	if !hasShellSecrets {
+		return fmt.Sprintf("dotfiles() {\n  %s\n}", baseCall)
+	}
+	return fmt.Sprintf(`dotfiles() {
+  if [ "${1:-}" = "secrets" ] && [ "${2:-}" = "load" ]; then
+    local __dotfiles_help=0 __dotfiles_arg
+    for __dotfiles_arg in "$@"; do
+      case "$__dotfiles_arg" in
+        -h|--help) __dotfiles_help=1; break ;;
+      esac
+    done
+    if [ "$__dotfiles_help" -eq 0 ]; then
+      shift 2
+      local __dotfiles_xtrace=0 __dotfiles_rc=0 __dotfiles_eval_rc=0 __dotfiles_secrets_out
+      case "$-" in
+        *x*) __dotfiles_xtrace=1; set +x ;;
+      esac
+      %s
+      __dotfiles_secrets_out="$(%s secrets env --shell %s --manifest %s "$@")" || __dotfiles_rc=$?
+      if [ -n "$__dotfiles_secrets_out" ]; then
+        eval "$__dotfiles_secrets_out" || __dotfiles_eval_rc=$?
+        if [ "$__dotfiles_rc" -eq 0 ] && [ "$__dotfiles_eval_rc" -ne 0 ]; then
+          __dotfiles_rc=$__dotfiles_eval_rc
+        fi
+      fi
+      unset __dotfiles_secrets_out
+      if [ "$__dotfiles_xtrace" -eq 1 ]; then
+        set -x
+      fi
+      return "$__dotfiles_rc"
+    fi
+  fi
+  %s
+}`, formatClearSecretEnv(sh, varNames), cliCmd, sh, shell.Quote(filepath.ToSlash(manifestPath)), baseCall)
+}
+
+func formatShellSecretLoader(sh, cliCmd, manifestPath, shellHash, opMode string, varNames []string) string {
+	slashManifest := filepath.ToSlash(manifestPath)
+	if opMode == "" {
+		opMode = config.OnePasswordModeAuto
+	}
+	clearEnv := formatClearSecretEnv(sh, varNames)
+	if sh == "powershell" {
+		authExpr := fmt.Sprintf("$__dotfiles_auth_mode = %s", shell.QuotePowerShell(opMode))
+		if opMode == config.OnePasswordModeAuto {
+			authExpr = `$__dotfiles_ws = [char[]]@(0x20, 0x09, 0x0a, 0x0b, 0x0c, 0x0d)
+$__dotfiles_auth_mode = if ($env:OP_SERVICE_ACCOUNT_TOKEN -and $env:OP_SERVICE_ACCOUNT_TOKEN.Trim($__dotfiles_ws)) {
+  'service'
+} elseif ($env:OP_CONNECT_HOST -and $env:OP_CONNECT_HOST.Trim($__dotfiles_ws) -and $env:OP_CONNECT_TOKEN -and $env:OP_CONNECT_TOKEN.Trim($__dotfiles_ws)) {
+  'connect'
+} else {
+  'account'
+}
+Remove-Variable __dotfiles_ws -ErrorAction SilentlyContinue`
+		}
+		return fmt.Sprintf(`# 1Password-backed environment secrets
+%s
+if ($__dotfiles_auth_mode -ne 'account' -or $env:%s -ne %s -or $env:%s -ne 'account') {
+  %s
+  $__dotfiles_prev_enc = [Console]::OutputEncoding
+  try {
+    [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+    $__dotfiles_secrets_out = (& %s secrets env --shell powershell --manifest %s) -join "`+"`n"+`"
+  } finally {
+    [Console]::OutputEncoding = $__dotfiles_prev_enc
+  }
+  if ($__dotfiles_secrets_out) {
+    Invoke-Expression $__dotfiles_secrets_out
+  }
+  Remove-Variable __dotfiles_secrets_out, __dotfiles_prev_enc -ErrorAction SilentlyContinue
+}
+Remove-Variable __dotfiles_auth_mode -ErrorAction SilentlyContinue`,
+			authExpr,
+			secrets.HashEnvVar, shell.QuotePowerShell(shellHash),
+			secrets.AuthEnvVar,
+			clearEnv,
+			cliCmd, shell.QuotePowerShell(slashManifest),
+		)
+	}
+
+	authSetup := fmt.Sprintf("__dotfiles_auth_mode=%s", shell.Quote(opMode))
+	if opMode == config.OnePasswordModeAuto {
+		authSetup = `case "${OP_SERVICE_ACCOUNT_TOKEN:-}" in
+  *[!$' \t\r\n\v\f']*)
+    __dotfiles_auth_mode='service'
+    ;;
+  *)
+    case "${OP_CONNECT_HOST:-}" in
+      *[!$' \t\r\n\v\f']*)
+        case "${OP_CONNECT_TOKEN:-}" in
+          *[!$' \t\r\n\v\f']*) __dotfiles_auth_mode='connect' ;;
+          *) __dotfiles_auth_mode='account' ;;
+        esac
+        ;;
+      *)
+        __dotfiles_auth_mode='account'
+        ;;
+    esac
+    ;;
+esac`
+	}
+	return fmt.Sprintf(`# 1Password-backed environment secrets
+__dotfiles_xtrace=0
+case "$-" in
+  *x*) __dotfiles_xtrace=1; set +x ;;
+esac
+%s
+if [ "$__dotfiles_auth_mode" != 'account' ] || [ "${%s:-}" != %s ] || [ "${%s:-}" != 'account' ]; then
+  %s
+  __dotfiles_secrets_out="$(%s secrets env --shell %s --manifest %s)" || true
+  if [ -n "$__dotfiles_secrets_out" ]; then
+    eval "$__dotfiles_secrets_out" || true
+  fi
+  unset __dotfiles_secrets_out
+fi
+unset __dotfiles_auth_mode
+if [ "$__dotfiles_xtrace" -eq 1 ]; then
+  set -x
+fi
+unset __dotfiles_xtrace`,
+		authSetup,
+		secrets.HashEnvVar, shell.Quote(shellHash),
+		secrets.AuthEnvVar,
+		clearEnv,
+		cliCmd, sh, shell.Quote(slashManifest),
+	)
 }
