@@ -1367,6 +1367,8 @@ export function defineTool(callback: AsyncConfigureTool, plugins: RuntimePlugin[
 
 export const dedentTemplate = dedentString;
 
+type SecretOptionValidator = (value: unknown) => boolean;
+
 type SecretOptionValidators = {
   [P in SecretProvider]: {
     [K in keyof SecretProviders[P]["options"]]-?: (
@@ -1397,7 +1399,7 @@ export function secret(...[provider, ref, options]: SecretArgs): SecretEnvRef {
       throw new Error("secret() options must be a plain object");
     }
     const opts = options as Record<string, unknown>;
-    const validators: Readonly<Record<string, (value: unknown) => boolean>> = secretOptionValidators[provider];
+    const validators: Readonly<Record<string, SecretOptionValidator>> = secretOptionValidators[provider];
     for (const key of Object.keys(opts)) {
       if (!Object.prototype.hasOwnProperty.call(validators, key)) {
         throw new Error(`unknown option ${JSON.stringify(key)} in secret() for ${provider}`);
