@@ -23,7 +23,7 @@ For other context properties (`toolDir`, `currentDir`, `projectConfig`, etc.), u
 ```typescript builder
 .zsh((shell) =>
   shell
-    .env({ VAR: 'value', API_KEY: op('op://Dev/Tool/api-key') }) // Environment variables (PATH prohibited)
+    .env({ VAR: 'value', API_KEY: secret('1password', 'op://Dev/Tool/api-key') }) // Environment variables (PATH prohibited)
     .path('$HOME/.local/bin')            // Add directory to PATH
     .aliases({ t: 'tool' })             // Shell aliases
     .functions({ myFunc: 'cmd' })       // Shell functions
@@ -550,18 +550,19 @@ A disabled tool, and a tool whose `hostname` does not match the machine, write n
 
 ## 1Password Secrets
 
-Declare 1Password-backed shell environment variables by passing `op(ref, options?)` as a value inside `.env()` on `.shell()`, `.zsh()`, `.bash()`, or `.powershell()`.
+Declare a secret-backed environment variable by passing `secret(provider, ref, options?)` to `.env()` on `.shell()`, `.zsh()`, `.bash()`, or `.powershell()`. The provider determines the accepted reference and options. Dotfiles currently supports `"1password"`.
 
 ### Syntax
 
 ```typescript no-typecheck
-op(ref, options?)
+secret("1password", ref, options?)
 ```
 
-| Parameter | Type                     | Description                                                                                                                                                                                                                                        |
-| --------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ref`     | `OnePasswordRef`         | 1Password secret reference URI matching `` `op://${string}/${string}/${string}` `` (`op://<vault>/<item>[/<section>]/<field>[?query]`; see [1Password Secret Reference Syntax](https://developer.1password.com/docs/cli/secret-reference-syntax/)) |
-| `options` | `IOnePasswordRefOptions` | Optional `{ account?: string; optional?: boolean }` (defaults: none and `false`)                                                                                                                                                                   |
+| Parameter  | Type                     | Description                                                                                                                                                                                                                                        |
+| ---------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `provider` | `"1password"`            | Credential manager.                                                                                                                                                                                                                                |
+| `ref`      | `OnePasswordRef`         | 1Password secret reference URI matching `` `op://${string}/${string}/${string}` `` (`op://<vault>/<item>[/<section>]/<field>[?query]`; see [1Password Secret Reference Syntax](https://developer.1password.com/docs/cli/secret-reference-syntax/)) |
+| `options`  | `IOnePasswordRefOptions` | Optional `{ account?: string; optional?: boolean }` (defaults: none and `false`)                                                                                                                                                                   |
 
 - `options.account`: Override [`secrets.onePassword.account`](../configuration/project-configuration.md#secrets) for this reference in desktop/account CLI mode (rejected when `secrets.onePassword.mode` is `'service'`).
 - `options.optional`: When `true`, a missing item or field logs a warning and skips exporting the variable instead of failing `dotfiles secrets sync` or shell loading.
@@ -569,7 +570,7 @@ op(ref, options?)
 ### Usage Example
 
 ```typescript
-import { defineTool, op } from "@alexgorbatchev/dotfiles";
+import { defineTool, secret } from "@alexgorbatchev/dotfiles";
 
 export default defineTool((install) =>
   install("npm", { package: "@openai/codex", packageManager: "bun" })
@@ -577,19 +578,19 @@ export default defineTool((install) =>
     .shell((shell) =>
       shell.env({
         OPENAI_API_HOST: "https://api.openai.com/v1",
-        OPENAI_API_KEY: op("op://Development/OpenAI/api-key"),
-        OPENAI_ORG_ID: op("op://Development/OpenAI/org-id", { optional: true }),
+        OPENAI_API_KEY: secret("1password", "op://Development/OpenAI/api-key"),
+        OPENAI_ORG_ID: secret("1password", "op://Development/OpenAI/org-id", { optional: true }),
       }),
     ),
 );
 ```
 
-Multiple `.tool.ts` files declaring the same `op(ref)` with the same effective account deduplicate cleanly without a collision warning; if two active tools declare different values or references for the same environment variable in the same shell, `dotfiles` logs a collision warning and the last active tool in topological/name order wins.
+Multiple `.tool.ts` files declaring the same `secret("1password", ref)` with the same effective account deduplicate cleanly without a collision warning; if two active tools declare different values or references for the same environment variable in the same shell, `dotfiles` logs a collision warning and the last active tool in topological/name order wins.
 
 ### Runtime Caching and Shell Behavior
 
 - **Zero plaintext on disk:** `dotfiles generate` writes only `.generated/secrets-manifest.json` (variable names, `op://` refs, and settings — never resolved values). Generated `main.zsh`, `main.bash`, and `main.ps1` contain no secret values or `op://` refs.
 - **Encrypted local cache (`secrets.enc`):** Resolved values are stored in `.generated/cache/secrets.enc` (`0600`) encrypted with AES-256-GCM. Only the random 32-byte encryption key is stored in the OS keyring: macOS Login Keychain via `/usr/bin/security` (which protects cached secrets against disk or backup exposure rather than same-user processes), or Linux `secret-tool` when D-Bus Secret Service is available with automatic fallback to Linux kernel user keyring `keyctl`.
-- **Child-shell and auth guards (`__DOTFILES_SECRETS_HASH`, `__DOTFILES_SECRETS_AUTH`):** Top-level shells load secrets via [`dotfiles secrets env`](../getting-started/cli-reference.md#dotfiles-secrets) (bypassing TypeScript evaluation and SQLite), disable shell `xtrace` (`set +x` / `set -x`) around auth detection and evaluation so tokens never leak under `bash -x` or `zsh -x`, and force UTF-8 output encoding on PowerShell (`[Console]::OutputEncoding`). In `account` mode, child shells matching `__DOTFILES_SECRETS_HASH` and `__DOTFILES_SECRETS_AUTH` fast-skip without spawning `dotfiles`; in `service` or `connect` mode (including token rotation between child shells), the shell revalidates the credential identity through the encrypted cache.
+- **Shell startup:** Shells load secrets via [`dotfiles secrets env`](../getting-started/cli-reference.md#dotfiles-secrets), which checks the encrypted cache against the current credential context. Bash and Zsh suspend `xtrace` while evaluating secret assignments. PowerShell reads the assignments as UTF-8.
 - **TTL, manual rotation, and serve-stale fallback:** With the default `secrets.cache.ttl` of `0`, cached values never expire by time and are reused across shell startups and `dotfiles generate` runs until the manifest or active auth context changes; run `dotfiles secrets sync` or `dotfiles secrets load --refresh` after rotating credentials in 1Password. When a positive TTL expires in a non-interactive shell in `account` mode (or when an interactive refresh fails), dotfiles serves the stale encrypted cache instead of blocking on a Touch ID prompt.
 - **Project settings and commands:** Configure `op` mode, account, timeouts, and cache TTL in [`secrets`](../configuration/project-configuration.md#secrets), and manage or reload cached secrets with [`dotfiles secrets`](../getting-started/cli-reference.md#dotfiles-secrets).

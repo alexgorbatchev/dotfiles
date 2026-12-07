@@ -40,7 +40,7 @@ const packageName = typecheck.PackageName
 
 // prelude imports every runtime export so an example may use them without repeating
 // the import line the surrounding page has already shown.
-const prelude = `import { Architecture, Libc, Platform, dedentString, dedentTemplate, defineConfig, defineTool, op } from "` + packageName + `";
+const prelude = `import { Architecture, Libc, Platform, dedentString, dedentTemplate, defineConfig, defineTool, secret } from "` + packageName + `";
 `
 
 type snippetForm string

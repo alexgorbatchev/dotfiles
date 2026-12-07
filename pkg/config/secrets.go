@@ -12,8 +12,7 @@ const (
 	// SecretProviderOnePassword identifies a 1Password-backed secret env reference.
 	SecretProviderOnePassword = "1password"
 
-	// OnePasswordModeAuto selects service account or Connect when their environment
-	// variables are present, and falls back to desktop/interactive account mode.
+	// OnePasswordModeAuto prefers Connect, then service account, then desktop/account mode.
 	OnePasswordModeAuto    = "auto"
 	OnePasswordModeAccount = "account"
 	OnePasswordModeService = "service"
@@ -90,7 +89,7 @@ type SecretsConfig struct {
 	Cache       CacheConfig       `json:"cache" yaml:"cache"`
 }
 
-// SecretEnvRef declares a secret-backed environment variable entry from `op(...)`.
+// SecretEnvRef declares a secret-backed environment variable entry from `secret(...)`.
 type SecretEnvRef struct {
 	Provider string `json:"__dotfilesSecret" yaml:"__dotfilesSecret"`
 	Ref      string `json:"ref" yaml:"ref"`

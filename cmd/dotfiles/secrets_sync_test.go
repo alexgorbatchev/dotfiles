@@ -31,7 +31,7 @@ func TestSecretsSync_Command(t *testing.T) {
 
 	t.Run("dry run skips op invocation", func(t *testing.T) {
 		p := newE2EProject(t, tsTools{
-			"openai": `install().zsh(s => s.env({ OPENAI_API_KEY: op("op://Dev/OpenAI/key") }))`,
+			"openai": `install().zsh(s => s.env({ OPENAI_API_KEY: secret("1password", "op://Dev/OpenAI/key") }))`,
 		})
 		prov := &stubSecretProvider{}
 		withSecretTestHooks(t, prov, true, func(string) string { return "" }, nil)
@@ -48,7 +48,7 @@ func TestSecretsSync_Command(t *testing.T) {
 
 	t.Run("resolves secrets and writes encrypted cache", func(t *testing.T) {
 		p := newE2EProject(t, tsTools{
-			"openai": `install().zsh(s => s.env({ OPENAI_API_KEY: op("op://Dev/OpenAI/key"), ORG: op("op://Dev/OpenAI/org", { optional: true }) }))`,
+			"openai": `install().zsh(s => s.env({ OPENAI_API_KEY: secret("1password", "op://Dev/OpenAI/key"), ORG: secret("1password", "op://Dev/OpenAI/org", { optional: true }) }))`,
 		})
 		const secretVal = "super-secret-value-sync-test"
 		prov := &stubSecretProvider{
@@ -75,7 +75,7 @@ func TestSecretsSync_Command(t *testing.T) {
 
 	t.Run("reports provider error", func(t *testing.T) {
 		p := newE2EProject(t, tsTools{
-			"openai": `install().zsh(s => s.env({ OPENAI_API_KEY: op("op://Dev/OpenAI/key") }))`,
+			"openai": `install().zsh(s => s.env({ OPENAI_API_KEY: secret("1password", "op://Dev/OpenAI/key") }))`,
 		})
 		prov := &stubSecretProvider{err: errors.New("op session locked")}
 		withSecretTestHooks(t, prov, true, func(string) string { return "" }, nil)
@@ -87,7 +87,7 @@ func TestSecretsSync_Command(t *testing.T) {
 
 	t.Run("fails nonzero when cache save fails", func(t *testing.T) {
 		p := newE2EProject(t, tsTools{
-			"openai": `install().zsh(s => s.env({ OPENAI_API_KEY: op("op://Dev/OpenAI/key") }))`,
+			"openai": `install().zsh(s => s.env({ OPENAI_API_KEY: secret("1password", "op://Dev/OpenAI/key") }))`,
 		})
 		prov := &stubSecretProvider{
 			values: map[string]string{

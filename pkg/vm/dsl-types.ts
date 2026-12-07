@@ -269,7 +269,7 @@ export interface ISecretsConfig extends Omit<DeepPartial<SecretsConfig>, "onePas
 }
 
 /**
- * Options for `op(ref, options)` secret environment variable declarations.
+ * Options for 1Password secret environment variable declarations.
  */
 export interface IOnePasswordRefOptions {
   /**
@@ -292,20 +292,25 @@ export interface IOnePasswordRefOptions {
  */
 export type OnePasswordRef = `op://${string}/${string}/${string}`;
 
-/**
- * 1Password secret reference descriptor returned by `op(...)` for `shell.env()`.
- */
-export interface ISecretEnvRef {
-  readonly __dotfilesSecret: "1password";
-  readonly ref: OnePasswordRef;
-  readonly account?: string;
-  readonly optional?: boolean;
-}
+/** Reference and option types for each credential manager supported by Dotfiles. */
+export type SecretProviders = {
+  "1password": { ref: OnePasswordRef; options: IOnePasswordRefOptions };
+};
 
-/**
- * Value accepted by `shell.env()`: a static string or an `op(...)` secret reference.
- */
-export type ShellEnvValue = string | ISecretEnvRef;
+export type SecretProvider = keyof SecretProviders;
+
+/** A tuple per provider keeps its identifier, reference, and options correlated. */
+export type SecretArgs = {
+  [P in SecretProvider]: [provider: P, ref: SecretProviders[P]["ref"], options?: SecretProviders[P]["options"]];
+}[SecretProvider];
+
+/** Secret descriptor consumed by `shell.env()`. */
+export type SecretEnvRef<P extends SecretProvider = SecretProvider> = {
+  [K in P]: Readonly<{ __dotfilesSecret: K; ref: SecretProviders[K]["ref"] } & SecretProviders[K]["options"]>;
+}[P];
+
+/** Value accepted by `shell.env()`. */
+export type ShellEnvValue = string | SecretEnvRef;
 
 /**
  * Operating systems a project-level platform override can target.

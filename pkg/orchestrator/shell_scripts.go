@@ -190,8 +190,7 @@ func (o *Orchestrator) generateShellScriptsLocked(ctx context.Context, tools []*
 				}
 			}
 			if hasShellSecrets {
-				sm := manifest.Shells[sh]
-				envLines = append(envLines, formatShellSecretLoader(sh, cliCmd, manifestPath, sm.Hash, manifest.Secrets.OnePassword.EffectiveMode(), varNames))
+				envLines = append(envLines, formatShellSecretLoader(sh, cliCmd, manifestPath, varNames))
 			}
 			if len(envLines) > 0 {
 				scriptLines = append(scriptLines, shellinit.GenerateSectionHeader("Environment Variables"))
@@ -687,94 +686,39 @@ func formatDotfilesShellWrapper(sh, cliCmd, configFilePath string, hasShellSecre
 }`, formatClearSecretEnv(sh, varNames), cliCmd, sh, shell.Quote(filepath.ToSlash(manifestPath)), baseCall)
 }
 
-func formatShellSecretLoader(sh, cliCmd, manifestPath, shellHash, opMode string, varNames []string) string {
+func formatShellSecretLoader(sh, cliCmd, manifestPath string, varNames []string) string {
 	slashManifest := filepath.ToSlash(manifestPath)
-	if opMode == "" {
-		opMode = config.OnePasswordModeAuto
-	}
 	clearEnv := formatClearSecretEnv(sh, varNames)
 	if sh == "powershell" {
-		authExpr := fmt.Sprintf("$__dotfiles_auth_mode = %s", shell.QuotePowerShell(opMode))
-		if opMode == config.OnePasswordModeAuto {
-			authExpr = `$__dotfiles_ws = [char[]]@(0x20, 0x09, 0x0a, 0x0b, 0x0c, 0x0d)
-$__dotfiles_auth_mode = if ($env:OP_SERVICE_ACCOUNT_TOKEN -and $env:OP_SERVICE_ACCOUNT_TOKEN.Trim($__dotfiles_ws)) {
-  'service'
-} elseif ($env:OP_CONNECT_HOST -and $env:OP_CONNECT_HOST.Trim($__dotfiles_ws) -and $env:OP_CONNECT_TOKEN -and $env:OP_CONNECT_TOKEN.Trim($__dotfiles_ws)) {
-  'connect'
-} else {
-  'account'
-}
-Remove-Variable __dotfiles_ws -ErrorAction SilentlyContinue`
-		}
-		return fmt.Sprintf(`# 1Password-backed environment secrets
+		return fmt.Sprintf(`# Load environment secrets
 %s
-if ($__dotfiles_auth_mode -ne 'account' -or $env:%s -ne %s -or $env:%s -ne 'account') {
-  %s
-  $__dotfiles_prev_enc = [Console]::OutputEncoding
-  try {
-    [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
-    $__dotfiles_secrets_out = (& %s secrets env --shell powershell --manifest %s) -join "`+"`n"+`"
-  } finally {
-    [Console]::OutputEncoding = $__dotfiles_prev_enc
-  }
-  if ($__dotfiles_secrets_out) {
-    Invoke-Expression $__dotfiles_secrets_out
-  }
-  Remove-Variable __dotfiles_secrets_out, __dotfiles_prev_enc -ErrorAction SilentlyContinue
+$__dotfiles_prev_enc = [Console]::OutputEncoding
+try {
+  [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+  $__dotfiles_secrets_out = (& %s secrets env --shell powershell --manifest %s) -join "`+"`n"+`"
+} finally {
+  [Console]::OutputEncoding = $__dotfiles_prev_enc
 }
-Remove-Variable __dotfiles_auth_mode -ErrorAction SilentlyContinue`,
-			authExpr,
-			secrets.HashEnvVar, shell.QuotePowerShell(shellHash),
-			secrets.AuthEnvVar,
-			clearEnv,
-			cliCmd, shell.QuotePowerShell(slashManifest),
-		)
+if ($__dotfiles_secrets_out) {
+  Invoke-Expression $__dotfiles_secrets_out
+}
+Remove-Variable __dotfiles_secrets_out, __dotfiles_prev_enc -ErrorAction SilentlyContinue`,
+			clearEnv, cliCmd, shell.QuotePowerShell(slashManifest))
 	}
 
-	authSetup := fmt.Sprintf("__dotfiles_auth_mode=%s", shell.Quote(opMode))
-	if opMode == config.OnePasswordModeAuto {
-		authSetup = `case "${OP_SERVICE_ACCOUNT_TOKEN:-}" in
-  *[!$' \t\r\n\v\f']*)
-    __dotfiles_auth_mode='service'
-    ;;
-  *)
-    case "${OP_CONNECT_HOST:-}" in
-      *[!$' \t\r\n\v\f']*)
-        case "${OP_CONNECT_TOKEN:-}" in
-          *[!$' \t\r\n\v\f']*) __dotfiles_auth_mode='connect' ;;
-          *) __dotfiles_auth_mode='account' ;;
-        esac
-        ;;
-      *)
-        __dotfiles_auth_mode='account'
-        ;;
-    esac
-    ;;
-esac`
-	}
-	return fmt.Sprintf(`# 1Password-backed environment secrets
+	return fmt.Sprintf(`# Load environment secrets
 __dotfiles_xtrace=0
 case "$-" in
   *x*) __dotfiles_xtrace=1; set +x ;;
 esac
 %s
-if [ "$__dotfiles_auth_mode" != 'account' ] || [ "${%s:-}" != %s ] || [ "${%s:-}" != 'account' ]; then
-  %s
-  __dotfiles_secrets_out="$(%s secrets env --shell %s --manifest %s)" || true
-  if [ -n "$__dotfiles_secrets_out" ]; then
-    eval "$__dotfiles_secrets_out" || true
-  fi
-  unset __dotfiles_secrets_out
+__dotfiles_secrets_out="$(%s secrets env --shell %s --manifest %s)" || true
+if [ -n "$__dotfiles_secrets_out" ]; then
+  eval "$__dotfiles_secrets_out" || true
 fi
-unset __dotfiles_auth_mode
+unset __dotfiles_secrets_out
 if [ "$__dotfiles_xtrace" -eq 1 ]; then
   set -x
 fi
-unset __dotfiles_xtrace`,
-		authSetup,
-		secrets.HashEnvVar, shell.Quote(shellHash),
-		secrets.AuthEnvVar,
-		clearEnv,
-		cliCmd, sh, shell.Quote(slashManifest),
-	)
+unset __dotfiles_xtrace`, clearEnv, cliCmd, sh, shell.Quote(slashManifest))
 }

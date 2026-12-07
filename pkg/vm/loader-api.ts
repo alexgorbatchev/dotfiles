@@ -5,11 +5,12 @@ import type {
   IConfigContext,
   AsyncConfigureTool,
   IFileStats,
-  IOnePasswordRefOptions,
   IPathModule,
-  ISecretEnvRef,
+  SecretEnvRef,
   ISystemInfo,
-  OnePasswordRef,
+  SecretArgs,
+  SecretProvider,
+  SecretProviders,
   ShellStrings,
 } from "./dsl-types";
 import type { ToolConfig } from "../../packages/dashboard/src/shared/types.gen.ts";
@@ -1173,7 +1174,7 @@ export function defineTool(callback: AsyncConfigureTool, plugins: RuntimePlugin[
     return {
       env(map: Record<string, unknown>) {
         if (map === null || typeof map !== "object" || Array.isArray(map)) {
-          throw new Error("shell.env() expects an object mapping variable names to strings or op() references");
+          throw new Error("shell.env() expects an object mapping variable names to strings or secret() references");
         }
         const envMap = (shConfig["env"] || {}) as Record<string, string>;
         const secretEnvMap = (shConfig["secretEnv"] || {}) as Record<string, unknown>;
@@ -1191,7 +1192,7 @@ export function defineTool(callback: AsyncConfigureTool, plugins: RuntimePlugin[
             secretEnvMap[key] = val;
             delete envMap[key];
           } else {
-            throw new Error(`env variable ${JSON.stringify(key)} must be a string or op(...) secret reference`);
+            throw new Error(`env variable ${JSON.stringify(key)} must be a string or secret(...) reference`);
           }
         }
         if (Object.keys(envMap).length > 0) {
@@ -1366,42 +1367,55 @@ export function defineTool(callback: AsyncConfigureTool, plugins: RuntimePlugin[
 
 export const dedentTemplate = dedentString;
 
-/**
- * Declares a 1Password secret reference (`op://<vault>/<item>[/<section>]/<field>`) for use in `shell.env()`.
- *
- * @see https://developer.1password.com/docs/cli/secret-reference-syntax/
- */
-export function op(ref: OnePasswordRef, options?: IOnePasswordRefOptions): ISecretEnvRef {
-  if (typeof ref !== "string") {
-    throw new Error("op() requires a string op:// secret reference as its first argument");
+type SecretOptionValidators = {
+  [P in SecretProvider]: {
+    [K in keyof SecretProviders[P]["options"]]-?: (
+      value: unknown,
+    ) => value is Exclude<SecretProviders[P]["options"][K], undefined>;
+  };
+};
+
+const secretOptionValidators = {
+  "1password": {
+    account: (value: unknown): value is string => typeof value === "string",
+    optional: (value: unknown): value is boolean => typeof value === "boolean",
+  },
+} satisfies SecretOptionValidators;
+
+/** Declares a provider-backed secret reference for use in `shell.env()`. */
+export function secret(...[provider, ref, options]: SecretArgs): SecretEnvRef {
+  if (typeof provider !== "string" || !Object.prototype.hasOwnProperty.call(secretOptionValidators, provider)) {
+    throw new Error(`unsupported secret provider ${JSON.stringify(provider)}`);
   }
-  const entry: Record<string, unknown> = { __dotfilesSecret: "1password", ref };
+  if (typeof ref !== "string") {
+    throw new Error("secret() requires a string reference");
+  }
+  const entry: Record<string, unknown> = { __dotfilesSecret: provider, ref };
   if (options !== undefined) {
     const proto = options !== null && typeof options === "object" ? Object.getPrototypeOf(options) : undefined;
     if (options === null || typeof options !== "object" || (proto !== Object.prototype && proto !== null)) {
-      throw new Error("op() options must be a plain object");
+      throw new Error("secret() options must be a plain object");
     }
     const opts = options as Record<string, unknown>;
+    const validators: Readonly<Record<string, (value: unknown) => boolean>> = secretOptionValidators[provider];
     for (const key of Object.keys(opts)) {
-      if (key !== "account" && key !== "optional") {
-        throw new Error(`unknown option ${JSON.stringify(key)} in op(): expected only "account" or "optional"`);
+      if (!Object.prototype.hasOwnProperty.call(validators, key)) {
+        throw new Error(`unknown option ${JSON.stringify(key)} in secret() for ${provider}`);
+      }
+      const value = opts[key];
+      if (value !== undefined && !validators[key]?.(value)) {
+        throw new Error(`invalid value for option ${JSON.stringify(key)} in secret() for ${provider}`);
       }
     }
-    if (opts["account"] !== undefined && typeof opts["account"] !== "string") {
-      throw new Error('op() option "account" must be a string');
-    }
-    if (opts["optional"] !== undefined && typeof opts["optional"] !== "boolean") {
-      throw new Error('op() option "optional" must be a boolean');
-    }
-    copyDeclaredOptions(entry, opts, ["account", "optional"]);
+    copyDeclaredOptions(entry, opts, Object.keys(validators));
   }
-  return entry as unknown as ISecretEnvRef;
+  return entry as unknown as SecretEnvRef;
 }
 
 // Ensure global registration
 getGlobals()["defineConfig"] = defineConfig;
 getGlobals()["defineTool"] = defineTool;
-getGlobals()["op"] = op;
+getGlobals()["secret"] = secret;
 // Go calls this when an installation reaches a lifecycle event.
 getGlobals()["__invokeHook"] = invokeHook;
 // Go calls this when an installer needs a function-valued install parameter.

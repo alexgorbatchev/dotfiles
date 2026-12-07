@@ -1,37 +1,37 @@
-import { defineConfig, defineTool, op, Platform } from "@alexgorbatchev/dotfiles";
-import type { ISecretEnvRef, IOnePasswordRefOptions, OnePasswordRef } from "@alexgorbatchev/dotfiles";
+import { defineConfig, defineTool, secret, Platform } from "@alexgorbatchev/dotfiles";
+import type { SecretEnvRef, IOnePasswordRefOptions, OnePasswordRef } from "@alexgorbatchev/dotfiles";
 import { expectError, expectType } from "tsd";
 
-// Valid: op() returns ISecretEnvRef and can be exported/shared across modules
-const sharedRef = op("op://Personal/GitHub/token", { account: "personal" });
-expectType<ISecretEnvRef>(sharedRef);
+// Valid: secret() returns SecretEnvRef and can be exported/shared across modules
+const sharedRef = secret("1password", "op://Personal/GitHub/token", { account: "personal" });
+expectType<SecretEnvRef>(sharedRef);
 expectType<OnePasswordRef>(sharedRef.ref);
 
 const opts: IOnePasswordRefOptions = { account: "work", optional: true };
-const optionalRef = op("op://Work/API/key", opts);
-expectType<ISecretEnvRef>(optionalRef);
+const optionalRef = secret("1password", "op://Work/API/key", opts);
+expectType<SecretEnvRef>(optionalRef);
 
 // Valid: 4-segment refs (with section), query parameters, and structured template literals
-const sectionRef = op("op://Production/Database/connection/password");
-expectType<ISecretEnvRef>(sectionRef);
+const sectionRef = secret("1password", "op://Production/Database/connection/password");
+expectType<SecretEnvRef>(sectionRef);
 
-const queryRef = op("op://Development/GitHub/password?attribute=otp");
-expectType<ISecretEnvRef>(queryRef);
+const queryRef = secret("1password", "op://Development/GitHub/password?attribute=otp");
+expectType<SecretEnvRef>(queryRef);
 
 declare const vault: string;
 declare const item: string;
 declare const field: string;
-const templateRef = op(`op://${vault}/${item}/${field}`);
-expectType<ISecretEnvRef>(templateRef);
+const templateRef = secret("1password", `op://${vault}/${item}/${field}`);
+expectType<SecretEnvRef>(templateRef);
 
-// Valid: mixing static strings and op() inside shell.env()
+// Valid: mixing static strings and secret() inside shell.env()
 defineTool((install) =>
   install("manual")
     .shell((shell) =>
       shell.env({
         PLAIN_VAR: "value",
         GH_TOKEN: sharedRef,
-        OPENAI_API_KEY: op("op://Dev/OpenAI/api-key"),
+        OPENAI_API_KEY: secret("1password", "op://Dev/OpenAI/api-key"),
       }),
     )
     .platform(Platform.MacOS, (pInstall) =>
@@ -44,14 +44,17 @@ defineTool((install) =>
 );
 
 // Invalid: malformed op:// secret references
-expectError(op("Personal/GitHub/token"));
-expectError(op("op://Personal"));
-expectError(op("op://Personal/GitHub"));
+expectError(secret("1password", "Personal/GitHub/token"));
+expectError(secret("1password", "op://Personal"));
+expectError(secret("1password", "op://Personal/GitHub"));
 declare const untypedRef: string;
-expectError(op(untypedRef));
+expectError(secret("1password", untypedRef));
 
-// Invalid: unknown op() option
-expectError(op("op://Vault/Item/field", { unknownOpt: true }));
+// Invalid: unknown secret() option
+expectError(secret("1password", "op://Vault/Item/field", { unknownOpt: true }));
+expectError(secret("1password", "op://Vault/Item/field", { account: true }));
+expectError(secret("1password", "op://Vault/Item/field", { optional: "yes" }));
+expectError(secret("unknown", "op://Vault/Item/field"));
 
 // Invalid: numeric value in shell.env()
 expectError(defineTool((install) => install("manual").zsh((shell) => shell.env({ COUNT: 42 }))));

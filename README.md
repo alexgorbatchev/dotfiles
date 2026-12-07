@@ -66,7 +66,7 @@ export default defineTool((install, ctx) =>
 - **Non-Destructive Backups**: Automatic incremental backup preservation (`.bak`, `.bak.2`) ensures existing user files are never overwritten or destroyed.
 - **Zero-Overhead Shell Startup**: Your shell's startup time is unaffected. All tool loading is deferred until the moment you actually run a command, adding no latency to your shell's initialization.
 - **Powerful Shell Integration**: Centrally manage aliases, environment variables, shell functions, and completions for Zsh, Bash, and PowerShell.
-- **1Password-Backed Shell Secrets**: Declare secret environment variables with `op("op://...")` in `shell.env()`—cached locally with AES-256-GCM encryption and an OS keyring key so plaintext secrets never touch disk.
+- **1Password-Backed Shell Secrets**: Declare secret environment variables with `secret("1password", "op://...")` in `shell.env()`—cached locally with AES-256-GCM encryption and an OS keyring key so plaintext secrets never touch disk.
 - **Global Tool Access**: Automatically generates executable shims, making every tool available system-wide to all applications, not just your interactive shell.
 - **Lightweight Usage Tracking**: Shim executions can be appended to a local usage log and compacted into SQLite for usage insights with near-zero user-visible overhead (100% local).
 - **Atomic, Versioned Installs**: Each installation is timestamped, and updates are atomic. Rollbacks are as simple as changing a symlink.
@@ -131,15 +131,15 @@ $ dotfiles state diff --json
 
 ### 1Password Secrets
 
-Declare 1Password-backed shell environment variables in `.tool.ts` files with `op("op://...")` inside `shell.env()` (see [Shell Integration](.agents/skills/dotfiles/references/api-reference/shell-integration.md#1password-secrets), [Project Configuration](.agents/skills/dotfiles/references/configuration/project-configuration.md#secrets), and [`dotfiles secrets`](.agents/skills/dotfiles/references/getting-started/cli-reference.md#dotfiles-secrets)):
+Declare 1Password-backed shell environment variables in `.tool.ts` files with `secret("1password", "op://...")` inside `shell.env()` (see [Shell Integration](.agents/skills/dotfiles/references/api-reference/shell-integration.md#1password-secrets), [Project Configuration](.agents/skills/dotfiles/references/configuration/project-configuration.md#secrets), and [`dotfiles secrets`](.agents/skills/dotfiles/references/getting-started/cli-reference.md#dotfiles-secrets)):
 
 ```typescript
-import { defineTool, op } from "@alexgorbatchev/dotfiles";
+import { defineTool, secret } from "@alexgorbatchev/dotfiles";
 
 export default defineTool((install) =>
   install("npm", { package: "@openai/codex", packageManager: "bun" })
     .bin("codex")
-    .shell((shell) => shell.env({ OPENAI_API_KEY: op("op://Development/OpenAI/api-key") })),
+    .shell((shell) => shell.env({ OPENAI_API_KEY: secret("1password", "op://Development/OpenAI/api-key") })),
 );
 ```
 

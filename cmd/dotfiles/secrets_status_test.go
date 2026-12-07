@@ -28,7 +28,7 @@ func TestSecretsStatus_OutputModesAndStates(t *testing.T) {
 	const secretVal = "status-secret-must-never-appear"
 
 	p := newE2EProject(t, tsTools{
-		"openai": `install().shell(s => s.env({ OPENAI_API_KEY: op("op://Dev/OpenAI/key", { account: "work", optional: true }) }))`,
+		"openai": `install().shell(s => s.env({ OPENAI_API_KEY: secret("1password", "op://Dev/OpenAI/key", { account: "work", optional: true }) }))`,
 	})
 	prov := &stubSecretProvider{
 		values: map[string]string{
@@ -84,7 +84,7 @@ func TestSecretsStatus_OutputModesAndStates(t *testing.T) {
 
 	// 3. Stale cache when manifest changes without re-sync.
 	p.writeConfig(t, tsTools{
-		"openai": `install().zsh(s => s.env({ OPENAI_API_KEY: op("op://Dev/OpenAI/other-key") }))`,
+		"openai": `install().zsh(s => s.env({ OPENAI_API_KEY: secret("1password", "op://Dev/OpenAI/other-key") }))`,
 	}, "", "")
 	staleOut, err := p.run("secrets", "status", "--json")
 	if err != nil {
@@ -99,7 +99,7 @@ func TestSecretsStatus_OutputModesAndStates(t *testing.T) {
 
 	// 4. Expired cache when TTL > 0 and clock advances past CreatedAt.
 	p.writeConfig(t, tsTools{
-		"openai": `install().zsh(s => s.env({ OPENAI_API_KEY: op("op://Dev/OpenAI/key") }))`,
+		"openai": `install().zsh(s => s.env({ OPENAI_API_KEY: secret("1password", "op://Dev/OpenAI/key") }))`,
 	}, "", `secrets: { cache: { ttl: 1000 } }`)
 	prov.values["op://Dev/OpenAI/key"] = secretVal
 	if _, err := p.run("secrets", "sync"); err != nil {

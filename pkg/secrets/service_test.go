@@ -522,7 +522,7 @@ func TestManagerLockedKeyringNonInteractiveAndStaleProviderFailure(t *testing.T)
 	cache := NewEncryptedCache(memFS, store, genDir)
 	if err := cache.Save(ctx, CachePath(genDir), CacheEntry{
 		ManifestHash: m.Hash,
-		AuthContext:  "account:",
+		AuthContext:  AuthContextFingerprint(m.Secrets.OnePassword, nil),
 		CreatedAt:    now,
 		Values:       map[string]string{CanonicalSecretKey("", "op://Dev/OpenAI/key"): "cached-stale"},
 	}); err != nil {

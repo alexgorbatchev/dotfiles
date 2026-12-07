@@ -11,7 +11,7 @@ import (
 func TestSecretsClear_CommandAndLockAlias(t *testing.T) {
 	t.Run("clear and lock remove cache file", func(t *testing.T) {
 		p := newE2EProject(t, tsTools{
-			"openai": `install().zsh(s => s.env({ OPENAI_API_KEY: op("op://Dev/OpenAI/key") }))`,
+			"openai": `install().zsh(s => s.env({ OPENAI_API_KEY: secret("1password", "op://Dev/OpenAI/key") }))`,
 		})
 		prov := &stubSecretProvider{
 			values: map[string]string{

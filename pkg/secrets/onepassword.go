@@ -85,11 +85,11 @@ func EffectiveMode(cfg config.OnePasswordConfig, getenv func(string) string) str
 		return mode
 	}
 	if getenv != nil {
-		if trimASCIIWhitespace(getenv("OP_SERVICE_ACCOUNT_TOKEN")) != "" {
-			return config.OnePasswordModeService
-		}
 		if trimASCIIWhitespace(getenv("OP_CONNECT_HOST")) != "" && trimASCIIWhitespace(getenv("OP_CONNECT_TOKEN")) != "" {
 			return config.OnePasswordModeConnect
+		}
+		if trimASCIIWhitespace(getenv("OP_SERVICE_ACCOUNT_TOKEN")) != "" {
+			return config.OnePasswordModeService
 		}
 	}
 	return config.OnePasswordModeAccount
@@ -108,18 +108,27 @@ func AuthContextFingerprint(cfg config.OnePasswordConfig, getenv func(string) st
 	case config.OnePasswordModeService:
 		var tok string
 		if getenv != nil {
-			tok = trimASCIIWhitespace(getenv("OP_SERVICE_ACCOUNT_TOKEN"))
+			tok = getenv("OP_SERVICE_ACCOUNT_TOKEN")
 		}
 		return "service:" + shortDigest(tok)
 	case config.OnePasswordModeConnect:
 		var host, tok string
 		if getenv != nil {
-			host = trimASCIIWhitespace(getenv("OP_CONNECT_HOST"))
-			tok = trimASCIIWhitespace(getenv("OP_CONNECT_TOKEN"))
+			host = getenv("OP_CONNECT_HOST")
+			tok = getenv("OP_CONNECT_TOKEN")
 		}
 		return "connect:" + host + ":" + shortDigest(tok)
 	default:
-		return "account:" + strings.TrimSpace(cfg.Account)
+		account := cfg.Account
+		var configDir, session string
+		if getenv != nil {
+			if account == "" {
+				account = getenv("OP_ACCOUNT")
+			}
+			configDir = getenv("OP_CONFIG_DIR")
+			session = getenv("OP_SESSION")
+		}
+		return "account:" + shortDigest(account) + ":" + shortDigest(configDir) + ":" + shortDigest(session)
 	}
 }
 
@@ -171,6 +180,18 @@ func (p *OnePasswordProvider) Resolve(ctx context.Context, cfg config.OnePasswor
 	}
 
 	effMode := EffectiveMode(cfg, p.getenv)
+	if p.getenv != nil {
+		switch effMode {
+		case config.OnePasswordModeService:
+			if trimASCIIWhitespace(p.getenv("OP_SERVICE_ACCOUNT_TOKEN")) == "" {
+				return result, fmt.Errorf("1Password service mode requires OP_SERVICE_ACCOUNT_TOKEN")
+			}
+		case config.OnePasswordModeConnect:
+			if trimASCIIWhitespace(p.getenv("OP_CONNECT_HOST")) == "" || trimASCIIWhitespace(p.getenv("OP_CONNECT_TOKEN")) == "" {
+				return result, fmt.Errorf("1Password Connect mode requires OP_CONNECT_HOST and OP_CONNECT_TOKEN")
+			}
+		}
+	}
 
 	byCacheKey := make(map[string]*uniqueRefItem)
 	order := make([]string, 0, len(reqs))
@@ -281,12 +302,23 @@ func formatItemContext(item *uniqueRefItem) string {
 	return fmt.Sprintf("[%s] %s", strings.Join(item.tools, ", "), names)
 }
 
-func (p *OnePasswordProvider) childEnv() []string {
+func (p *OnePasswordProvider) childEnv(cfg config.OnePasswordConfig) []string {
+	mode := EffectiveMode(cfg, p.getenv)
 	var env []string
 	if p.environ != nil {
 		for _, kv := range p.environ() {
-			if strings.HasPrefix(kv, resolvingEnvVar+"=") {
+			key, _, _ := strings.Cut(kv, "=")
+			switch strings.ToUpper(key) {
+			case resolvingEnvVar:
 				continue
+			case "OP_SERVICE_ACCOUNT_TOKEN":
+				if mode != config.OnePasswordModeService {
+					continue
+				}
+			case "OP_CONNECT_HOST", "OP_CONNECT_TOKEN":
+				if mode != config.OnePasswordModeConnect {
+					continue
+				}
 			}
 			env = append(env, kv)
 		}
@@ -316,7 +348,7 @@ func (p *OnePasswordProvider) resolveGroupBatch(ctx context.Context, cfg config.
 
 	cmd := p.runner.CommandContext(tCtx, cfg.EffectiveCommand(), args...)
 	cmd.SetProcessGroup(true)
-	cmd.SetEnv(p.childEnv())
+	cmd.SetEnv(p.childEnv(cfg))
 	cmd.SetStdin(strings.NewReader(templateBuf.String()))
 
 	var stdout, stderr bytes.Buffer
@@ -374,7 +406,7 @@ func (p *OnePasswordProvider) readSingle(ctx context.Context, cfg config.OnePass
 	cmd := p.runner.CommandContext(tCtx, cfg.EffectiveCommand(), args...)
 	cmd.SetProcessGroup(true)
 	cmd.SetStdin(strings.NewReader(""))
-	cmd.SetEnv(p.childEnv())
+	cmd.SetEnv(p.childEnv(cfg))
 
 	var stdout, stderr bytes.Buffer
 	cmd.SetStdout(&stdout)

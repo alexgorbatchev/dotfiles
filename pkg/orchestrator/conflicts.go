@@ -350,7 +350,7 @@ func DetectConflictsWithConfig(tools []*config.ToolConfig, projCfg *config.Proje
 	}
 
 	// 6. Secret env collisions: Two tools define the same (shell, envName) differently when at
-	// least one is secret-backed. Identical op(ref, effectiveAccount) declarations deduplicate cleanly.
+	// least one is secret-backed. Identical secret declarations with the same effective account deduplicate cleanly.
 	for _, bucket := range envsByKey {
 		for i := 0; i < len(bucket); i++ {
 			for j := i + 1; j < len(bucket); j++ {
