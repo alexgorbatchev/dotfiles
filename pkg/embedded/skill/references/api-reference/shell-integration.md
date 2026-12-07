@@ -558,10 +558,10 @@ Declare 1Password-backed shell environment variables by passing `op(ref, options
 op(ref, options?)
 ```
 
-| Parameter | Type                     | Description                                                                      |
-| --------- | ------------------------ | -------------------------------------------------------------------------------- |
-| `ref`     | `string`                 | 1Password secret reference URI (`op://<vault>/<item>[/<section>]/<field>`)       |
-| `options` | `IOnePasswordRefOptions` | Optional `{ account?: string; optional?: boolean }` (defaults: none and `false`) |
+| Parameter | Type                     | Description                                                                                                                                                                                                                                        |
+| --------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ref`     | `OnePasswordRef`         | 1Password secret reference URI matching `` `op://${string}/${string}/${string}` `` (`op://<vault>/<item>[/<section>]/<field>[?query]`; see [1Password Secret Reference Syntax](https://developer.1password.com/docs/cli/secret-reference-syntax/)) |
+| `options` | `IOnePasswordRefOptions` | Optional `{ account?: string; optional?: boolean }` (defaults: none and `false`)                                                                                                                                                                   |
 
 - `options.account`: Override [`secrets.onePassword.account`](../configuration/project-configuration.md#secrets) for this reference in desktop/account CLI mode (rejected when `secrets.onePassword.mode` is `'service'`).
 - `options.optional`: When `true`, a missing item or field logs a warning and skips exporting the variable instead of failing `dotfiles secrets sync` or shell loading.
