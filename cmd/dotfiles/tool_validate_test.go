@@ -22,8 +22,10 @@ func TestValidateCommand_ParameterRules(t *testing.T) {
 	tests := []struct {
 		name       string
 		tools      tsTools
+		extraArgs  []string
 		wantOutput string
 		wantErr    bool
+		noWarnings bool
 	}{
 		{
 			name:       "github-release needs a repo",
@@ -67,20 +69,45 @@ func TestValidateCommand_ParameterRules(t *testing.T) {
 			wantOutput: `Declared dependency "ghost" is not found among configured tools`,
 		},
 		{
-			name:       "missing installation method is a warning",
-			tools:      tsTools{"bare": `install()`},
-			wantOutput: "No installation method specified",
+			name:       "configuration-only install() passes without warnings",
+			tools:      tsTools{"bare": `install().zsh((shell) => shell.aliases({ ll: "ls -la" }))`},
+			wantOutput: "all valid",
+			noWarnings: true,
+		},
+		{
+			name:       "install() with .bin() is an error",
+			tools:      tsTools{"barebin": `install().bin("barebin")`},
+			wantOutput: "declares .bin() without an installation method",
+			wantErr:    true,
+		},
+		{
+			name:       "platform-scoped install() with .bin() passes on non-matching platform",
+			tools:      tsTools{"maconly": `install().bin("maconly").platform(Platform.MacOS, (install) => install("brew", { formula: "maconly" }))`},
+			extraArgs:  []string{"--platform", "linux"},
+			wantOutput: "all valid",
+			noWarnings: true,
+		},
+		{
+			name:       "disabled install() with .bin() passes",
+			tools:      tsTools{"off": `install().disable().bin("off")`},
+			wantOutput: "all valid",
+			noWarnings: true,
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			out, err := runCommand("-c", writeValidationConfig(t, tt.tools), "tool", "validate")
+			args := append([]string{"-c", writeValidationConfig(t, tt.tools)}, tt.extraArgs...)
+			args = append(args, "tool", "validate")
+			out, err := runCommand(args...)
 			if (err != nil) != tt.wantErr {
 				t.Fatalf("error = %v, wantErr %v\n%s", err, tt.wantErr, out.Combined)
 			}
 			if !strings.Contains(out.Stdout, tt.wantOutput) {
 				t.Fatalf("stdout does not contain %q:\n%s", tt.wantOutput, out.Stdout)
+			}
+			if tt.noWarnings && strings.Contains(out.Stdout, "[WARN]") {
+				t.Fatalf("expected no warnings, got:\n%s", out.Stdout)
 			}
 		})
 	}
