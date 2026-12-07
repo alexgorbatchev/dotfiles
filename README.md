@@ -131,7 +131,7 @@ $ dotfiles state diff --json
 
 ### 1Password Secrets
 
-Declare 1Password-backed shell environment variables in `.tool.ts` files with `secret("1password", "op://...")` inside `shell.env()` (see [Shell Integration](.agents/skills/dotfiles/references/api-reference/shell-integration.md#1password-secrets), [Project Configuration](.agents/skills/dotfiles/references/configuration/project-configuration.md#secrets), and [`dotfiles secrets`](.agents/skills/dotfiles/references/getting-started/cli-reference.md#dotfiles-secrets)):
+Declare 1Password-backed shell environment variables in `.tool.ts` files with `secret("1password", "op://...")` inside `shell.env()` (see [Shell Integration](pkg/embedded/skill/references/api-reference/shell-integration.md#1password-secrets), [Project Configuration](pkg/embedded/skill/references/configuration/project-configuration.md#secrets), and [`dotfiles secrets`](pkg/embedded/skill/references/getting-started/cli-reference.md#dotfiles-secrets)):
 
 ```typescript
 import { defineTool, secret } from "@alexgorbatchev/dotfiles";
@@ -143,7 +143,7 @@ export default defineTool((install) =>
 );
 ```
 
-Resolved secrets are cached in `.generated/cache/secrets.enc` (`0600`, AES-256-GCM) with only the 32-byte encryption key stored in the OS keyring (`dotfiles secrets sync` / `dotfiles secrets load`). On macOS the key lives in Login Keychain (protecting secrets against disk or backup exposure rather than same-user processes); on Linux it uses `secret-tool` (D-Bus Secret Service / `libsecret-tools`) when available for persistence across reboots, and automatically falls back with zero external dependencies to the Linux kernel user keyring (`keyctl`), which clears on reboot and requires one `dotfiles secrets sync` after reboot if `secret-tool` is not installed. See [1Password Secrets](.agents/skills/dotfiles/references/api-reference/shell-integration.md#1password-secrets).
+Resolved secrets are cached in `.generated/cache/secrets.enc` (`0600`, AES-256-GCM) with only the 32-byte encryption key stored in the OS keyring (`dotfiles secrets sync` / `dotfiles secrets load`). On macOS the key lives in Login Keychain (protecting secrets against disk or backup exposure rather than same-user processes); on Linux it uses `secret-tool` (D-Bus Secret Service / `libsecret-tools`) when available for persistence across reboots, and automatically falls back with zero external dependencies to the Linux kernel user keyring (`keyctl`), which clears on reboot and requires one `dotfiles secrets sync` after reboot if `secret-tool` is not installed. See [1Password Secrets](pkg/embedded/skill/references/api-reference/shell-integration.md#1password-secrets).
 
 ### Manual Install
 
@@ -159,7 +159,7 @@ $ dotfiles skill copy .agents/skills/
 
 ### Making First `.tool.ts` file
 
-Use [`dotfiles tool scaffold`](.agents/skills/dotfiles/references/getting-started/cli-reference.md#dotfiles-tool-scaffold-name) for starter configurations, or [`dotfiles tool add`](.agents/skills/dotfiles/references/getting-started/cli-reference.md#dotfiles-tool-add-ownerrepo) to download a configuration published by a GitHub repository. The command reference covers accepted URLs, the required repository layout, and the follow-up generation and installation steps.
+Use [`dotfiles tool scaffold`](pkg/embedded/skill/references/getting-started/cli-reference.md#dotfiles-tool-scaffold-name) for starter configurations, or [`dotfiles tool add`](pkg/embedded/skill/references/getting-started/cli-reference.md#dotfiles-tool-add-ownerrepo) to download a configuration published by a GitHub repository. The command reference covers accepted URLs, the required repository layout, and the follow-up generation and installation steps.
 
 The fastest way to make `.tool.ts` files is to ask an agent. For example:
 

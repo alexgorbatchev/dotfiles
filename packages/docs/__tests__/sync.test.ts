@@ -96,8 +96,13 @@ describe("documentation sync", () => {
     const expectedTitle = rootH1Match[1];
     expect(indexContent).toMatch(new RegExp(`^---\\ntitle: "${expectedTitle}"\\n---`));
 
-    const expectedBody = rootReadme.replace(/^#\s+(.+)$\n*/m, "").trim();
+    const expectedBody = rootReadme
+      .replace(/^#\s+(.+)$\n*/m, "")
+      .replace(/\]\((?:\.agents\/skills\/dotfiles|pkg\/embedded\/skill)\/references\//g, "](")
+      .trim();
     const actualBody = indexContent.replace(/^---[\s\S]*?---\n*/, "").trim();
     expect(actualBody).toBe(expectedBody);
+    expect(actualBody).not.toContain("pkg/embedded/skill/references/");
+    expect(actualBody).not.toContain(".agents/skills/dotfiles/references/");
   });
 });

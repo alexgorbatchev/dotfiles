@@ -4,7 +4,7 @@ import { $ } from "bun";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { prepareDocsWorkspace } from "../workspace";
-import { cleanupDir, collectHrefs } from "./helpers";
+import { cleanupDir, collectHrefs, findBrokenInternalLinks } from "./helpers";
 
 const DOCS_DIR = path.resolve(import.meta.dir, "..");
 let fixtureRoot: string;
@@ -42,6 +42,10 @@ describe("site build", () => {
     }
 
     expect(markdownHrefs).toEqual([]);
+  });
+
+  test("resolves every internal link and anchor across all built pages", async () => {
+    expect(await findBrokenInternalLinks(distDir, "/dotfiles/", CONTENT_LINK_SELECTOR)).toEqual([]);
   });
 
   test("rewrites a parent-relative link with a fragment", async () => {

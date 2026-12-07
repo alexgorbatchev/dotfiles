@@ -34,6 +34,8 @@ const indexTitle = rootH1Match ? rootH1Match[1] : "Documentation";
 if (rootH1Match) {
   indexContent = indexContent.replace(/^#\s+(.+)$\n*/m, "");
 }
+// Rewrite repo-root reference links so rehypeMarkdownLinks maps them to Starlight routes.
+indexContent = indexContent.replace(/\]\((?:\.agents\/skills\/dotfiles|pkg\/embedded\/skill)\/references\//g, "](");
 indexContent = `---\ntitle: "${indexTitle.replace(/"/g, '\\"')}"\n---\n\n` + indexContent;
 fs.writeFileSync(indexPath, indexContent);
 
