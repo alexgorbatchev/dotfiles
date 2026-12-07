@@ -124,7 +124,7 @@ import { Architecture, defineTool, Platform } from "@alexgorbatchev/dotfiles";
 | -------------- | ---------------------------------------------- |
 | `defineTool`   | Factory function to create tool configurations |
 | `Platform`     | Enum: `Linux`, `MacOS`, `Windows`, `All`       |
-| `Architecture` | Enum: `X86_64`, `Arm64`                        |
+| `Architecture` | Enum: `X86_64`, `Arm64`, `All`                 |
 
 ### Configuration-Only Tools
 

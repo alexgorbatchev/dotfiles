@@ -24,7 +24,7 @@ export default defineTool((install, ctx) =>
 | `args`         | `string[]`, or a function returning one               | No       | Arguments passed to the script                                                                                                          |
 | `env`          | `Record<string, string>`, or a function returning one | No       | Environment variables set for the script                                                                                                |
 | `binaryPath`   | `string`                                              | No       | Where a script that picks its own location installs the binary; see [Scripts That Install Themselves](#scripts-that-install-themselves) |
-| `versionArgs`  | `string[]`                                            | No       | Args to pass to binary for version check                                                                                                |
+| `versionArgs`  | `string \| string[]`                                  | No       | Args to pass to binary for version check                                                                                                |
 | `versionRegex` | `string \| RegExp`                                    | No       | Regex to extract version from output                                                                                                    |
 
 `env` is honoured only by `curl-script`; every other installation method ignores it. The parameter every method shares, `auto`, is documented under [Base Install Parameters](../api-reference/core-api.md#base-install-parameters).

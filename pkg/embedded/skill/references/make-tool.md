@@ -65,7 +65,7 @@ documented.
 
 A rule of thumb: prebuilt binaries from a GitHub or Gitea release
 (`github-release`, `gitea-release`) beat a package manager (`brew`, `apt`, `dnf`,
-`pacman`, `cargo`, `npm`), which beats a download (`curl-tar`, `curl-binary`,
+`pacman`, `cargo`, `npm`, `uv`), which beats a download (`curl-tar`, `curl-binary`,
 `curl-script`), which beats `manual`. Use `install()` with no method for a
 configuration-only tool that contributes aliases, environment or symlinks.
 
@@ -295,7 +295,6 @@ import { defineTool } from "@alexgorbatchev/dotfiles";
  */
 export default defineTool((install) =>
   install("manual")
-    .bin("tokscale")
     .dependsOn("bun")
     .zsh((shell) =>
       shell.functions({

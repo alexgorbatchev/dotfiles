@@ -1027,7 +1027,7 @@ export interface IDmgInstallParams extends ICommonInstallParams {
   source: MacInstallSource;
   /**
    * Name of the `.app` bundle inside the disk image (e.g. "MyApp.app"). Defaults to
-   * the first `.app` found, then to `<toolName>.app`.
+   * the first `.app` found at the volume root.
    */
   appName?: string;
   /**
@@ -1292,8 +1292,9 @@ export interface IGithubReleaseInstallParams extends ICommonInstallParams {
    */
   ghCli?: boolean;
   /**
-   * GitHub API token used to authenticate release and asset requests. Defaults to
-   * `GITHUB_TOKEN`, then `GH_TOKEN`, from the environment.
+   * GitHub API token used to authenticate release and asset requests. Falls back to
+   * `github.token` in project config, then `GH_TOKEN` and `GITHUB_TOKEN` (or
+   * `GH_ENTERPRISE_TOKEN` and `GITHUB_ENTERPRISE_TOKEN` for non-github.com hosts).
    */
   token?: string;
   /**

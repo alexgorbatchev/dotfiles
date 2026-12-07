@@ -16,10 +16,9 @@ export default defineTool((install, ctx) =>
 ```
 
 ```typescript
-// Without params (shell-only or dependency wrapper)
+// Without params (shell-only or dependency wrapper — omit .bin() when no binary is staged)
 export default defineTool((install) =>
   install("manual")
-    .bin("tokscale")
     .dependsOn("bun")
     .zsh((shell) =>
       shell.functions({

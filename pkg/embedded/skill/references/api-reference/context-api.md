@@ -8,10 +8,13 @@ The `ctx` parameter in `defineTool` provides access to tool and project informat
 | ------------------- | ------------------------------------------------- |
 | `ctx.toolName`      | Name of the tool being configured                 |
 | `ctx.toolDir`       | Directory containing the `.tool.ts` file          |
+| `ctx.configFileDir` | Directory containing the project config file      |
 | `ctx.currentDir`    | Tool's stable `current` directory (after install) |
+| `ctx.stagingDir`    | Staging directory path during installation        |
 | `ctx.projectConfig` | Full project configuration                        |
 | `ctx.systemInfo`    | Description of the target machine                 |
 | `ctx.fs`            | Read-only file operations                         |
+| `ctx.fileSystem`    | Alias of `ctx.fs`                                 |
 | `ctx.resolve`       | Resolve glob pattern to a single path             |
 | `ctx.log`           | Logger for user-facing output                     |
 
@@ -53,14 +56,15 @@ There is no `os` field and no `timestamp` field on `systemInfo`.
 
 ### Path Properties via projectConfig
 
-| Path                                      | Description               |
-| ----------------------------------------- | ------------------------- |
-| `ctx.projectConfig.paths.dotfilesDir`     | Root dotfiles directory   |
-| `ctx.projectConfig.paths.binariesDir`     | Tool binaries directory   |
-| `ctx.projectConfig.paths.devToolsDir`     | Development build store   |
-| `ctx.projectConfig.paths.generatedDir`    | Generated files directory |
-| `ctx.projectConfig.paths.targetDir`       | Shim directory            |
-| `ctx.projectConfig.paths.shellScriptsDir` | Shell scripts directory   |
+| Path                                      | Description                |
+| ----------------------------------------- | -------------------------- |
+| `ctx.projectConfig.paths.dotfilesDir`     | Root dotfiles directory    |
+| `ctx.projectConfig.paths.toolConfigsDir`  | Tool configuration root(s) |
+| `ctx.projectConfig.paths.binariesDir`     | Tool binaries directory    |
+| `ctx.projectConfig.paths.devToolsDir`     | Development build store    |
+| `ctx.projectConfig.paths.generatedDir`    | Generated files directory  |
+| `ctx.projectConfig.paths.targetDir`       | Shim directory             |
+| `ctx.projectConfig.paths.shellScriptsDir` | Shell scripts directory    |
 
 These are the resolved [project paths](../configuration/project-configuration.md#paths),
 including their configured overrides and defaults.

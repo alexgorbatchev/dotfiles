@@ -114,9 +114,11 @@ export default defineTool((install, ctx) =>
 
 ## Platform Mapping
 
-| System | Architecture | Rust Target Triple          |
-| ------ | ------------ | --------------------------- |
-| macOS  | arm64        | `aarch64-apple-darwin`      |
-| macOS  | x64          | `x86_64-apple-darwin`       |
-| Linux  | x64          | `x86_64-unknown-linux-gnu`  |
-| Linux  | arm64        | `aarch64-unknown-linux-gnu` |
+| System  | Architecture | Rust Target Triple          |
+| ------- | ------------ | --------------------------- |
+| macOS   | arm64        | `aarch64-apple-darwin`      |
+| macOS   | x64          | `x86_64-apple-darwin`       |
+| Linux   | x64          | `x86_64-unknown-linux-gnu`  |
+| Linux   | arm64        | `aarch64-unknown-linux-gnu` |
+| Windows | x64          | `x86_64-pc-windows-msvc`    |
+| Windows | arm64        | `aarch64-pc-windows-msvc`   |

@@ -9,6 +9,7 @@ dotfiles tool info fzf
 dotfiles tool which fzf
 dotfiles tool which --bin fzf
 dotfiles tool install fzf
+dotfiles tool dev list
 dotfiles tool uninstall fzf
 dotfiles tool update fzf
 dotfiles tool check --json
@@ -203,7 +204,7 @@ Removes installed tools: runs each tool's installer uninstall, then removes what
 
 _(Alias: `u`, Root shortcuts: `dotfiles update`, `dotfiles u`)_
 
-Updates installed tools to their latest available release. With no argument, updates all installed tools. Tools that are not installed, disabled tools, and tools with no installation method are skipped during batch updates. Every other tool a batch update cannot update, such as one whose installation record cannot be read, is logged with its cause, and the update goes on to the next tool.
+Updates installed tools to their latest available release. With no argument, updates all installed tools. Tools that are not installed, disabled tools, tools with no installation method, and tools with [`updateCheck.enabled: false`](../api-reference/core-api.md#updatecheckconfig) are skipped during batch updates. Passing a named tool whose `updateCheck.enabled` is `false` fails with an error and exits non-zero. Every other tool a batch update cannot update, such as one whose installation record cannot be read, is logged with its cause, and the update goes on to the next tool.
 
 Exit status: 0 when every requested tool was updated or was left alone by design: already up to date, ahead of the latest release, pinned, not installed or disabled during a batch update, or skipped during a batch update because its installation method cannot check for updates. Non-zero when any tool could not be updated: its installation record could not be read, its update check failed, or its reinstall failed. Both named-tool updates and updating everything follow [batch failure handling](#batch-failures), logging each failure with its cause, processing the remaining tools, and then exiting non-zero. A tool name that is not configured or a named tool that is not installed also exits non-zero, including among several named tools; the remaining tools are still processed. `<binary> @update` from a shim exits with the status of `update`.
 
@@ -269,7 +270,7 @@ Validates tool configuration files for syntax, schema, or structural errors, the
 
 A tool that breaks a [load-time check](../api-reference/core-api.md#naming-and-load-time-checks) fails the configuration load, as it does for every other command, so `validate` exits non-zero with that error instead of listing it among its findings (and prints no JSON under `--json`).
 
-The type-check runs the TypeScript compiler over the CLI-owned `.generated/tsconfig.json` (regenerated first, so the bin-name registry is current) and reports each diagnostic as a validation error attributed to the tool whose `.tool.ts` it is in, with the file, line, and column. The compiler is the `tsc` binary declared by a configured tool -- the scaffolded `typescript.tool.ts` installs `microsoft/typescript-go` pinned to `typescript/v7.0.2` -- and is run from that tool's `current` directory; it is deliberately not exposed on PATH, so it never shadows another project's TypeScript. When no tool declares `tsc`, or the tool is not installed yet, `validate` fails with a message naming `dotfiles tool scaffold` and `dotfiles tool install typescript`; it never skips silently. A JSON-configured project has nothing to type-check, and `--dry-run` skips the step because the generated program is not written to disk; both are announced.
+The type-check runs the TypeScript compiler over the CLI-owned `.generated/tsconfig.json` (regenerated first, so the bin-name registry is current) and reports each diagnostic as a validation error attributed to the tool whose `.tool.ts` it is in, with the file, line, and column. The compiler is the `tsc` binary declared by a configured tool -- the scaffolded `typescript.tool.ts` installs `microsoft/typescript-go` pinned to `typescript/v7.0.2` -- and is run from that tool's `current` directory; it is deliberately not exposed on PATH, so it never shadows another project's TypeScript. When no tool declares `tsc`, `validate` fails with a message naming `dotfiles tool scaffold` and `dotfiles tool install typescript`; when a tool declares `tsc` but is not installed yet, it fails naming `dotfiles tool install <tool>`. It never skips silently. A JavaScript-configured (`.js`) project has nothing to type-check, and `--dry-run` skips the step because the generated program is not written to disk; both are announced.
 
 - `--json`: Output validation results in JSON format (type-check diagnostics appear in `errors`).
 
@@ -391,11 +392,11 @@ Interactive shell integration, PATH exports, completion scripts, and collision a
 
 #### `dotfiles shell init [shell]`
 
-Emits shell export strings and initialization hooks (similar to `brew shellenv`). Supports `zsh`, `bash`, `powershell`, and `fish`.
+Emits shell export strings and initialization hooks (similar to `brew shellenv`). Supports `zsh`, `bash`, `powershell` (or `pwsh`), and `fish`.
 
 #### `dotfiles shell audit`
 
-Detects collisions across aliases, functions, and binaries, and reports every shim `dotfiles state generate` would have to write over a file it did not create. Run it before `dotfiles state generate --overwrite`.
+Reports every shim `dotfiles state generate` would have to write over an existing non-shim file in `paths.targetDir`. Run it before `dotfiles state generate --overwrite`. (Cross-tool alias, function, and binary conflicts are checked by [`dotfiles tool validate`](#dotfiles-tool-validate-tool).)
 
 Filesystem inspection errors follow [batch failure handling](#batch-failures):
 other paths are still audited, confirmed conflicts are reported, and the command
@@ -414,7 +415,7 @@ Manage 1Password-backed shell environment variables declared with [`secret()`](.
 
 #### `dotfiles secrets status`
 
-Reports `op` CLI availability, authentication mode, encrypted cache state (`fresh`, `empty`, `stale`, `expired`, `locked`, `unavailable`, `disabled`, `corrupt`), and declared secret variables without ever printing secret values.
+Reports `op` CLI availability, authentication mode, encrypted cache state (`fresh`, `empty`, `stale`, `expired`, `locked`, `unavailable`, `disabled`, `corrupt`, `error`), and declared secret variables without ever printing secret values.
 
 - `--json`: Output secret status report in JSON format.
 
@@ -507,7 +508,7 @@ Runs [orphaned artifact cleanup](../configuration/getting-started.md#orphaned-ar
 
 Displays file operations and installation log entries.
 
-- `-n, --tail <N>`: Number of entries to show from the end of the log (default: `50`).
+- `-n, --tail <N>`: Number of lines to show from the end of the disk log fallback (`usage.log` / `dotfiles.log`) when no SQLite operation history is present (default: `50`).
 - `--since <YYYY-MM-DD>`: Only show operations recorded on or after that date.
 - `--type <kind>`: Filter by file kind (`shim`, `binary`, `symlink`, `copy`, `config`, `completion`, ...).
 - `--status`: Show current file states for tools instead of operation history.
@@ -583,7 +584,7 @@ The explicit development-root fallback is documented under
 
 The following flags are available on all commands:
 
-- `-c, --config <path>`: Path to configuration file (default: `dotfiles.config.ts`).
+- `-c, --config <path>`: Path to configuration file. When omitted, auto-discovers `dotfiles.config.ts`, `.dotfiles.config.ts`, `dotfiles.config.js`, or `.dotfiles.config.js` (see [Configuration Lookup](#configuration-lookup)).
 - `-d, --dry-run`: Simulate operations using an in-memory filesystem overlay and an isolated snapshot of the existing installation registry. Existing source and destination contents, installed tools and recorded file operations remain visible. Filesystem changes and registry writes affect only these private copies. A missing registry starts empty; an unreadable registry fails. Generated files and installation state on disk remain unchanged.
 - `--prune-cache <bool>`: Override automatic cleanup after successful installs. When omitted, use [`downloader.pruneCache`](../configuration/project-configuration.md#downloader), whose default is `true`. See [cache cleanup](#dotfiles-cache-clear) for retention and manual clearing.
 - `--trace`: Enable source location tracing in logs.
@@ -617,6 +618,6 @@ The CLI automatically adapts its output stream based on the `AGENT` environment 
 `dotfiles state generate` writes the CLI's own zsh completion script, so no tool configuration has to declare it.
 
 - The script is written to `${shellScriptsDir}/zsh/completions/_dotfiles`. `shellScriptsDir` defaults to `${generatedDir}/shell-scripts`, and the generated `main.zsh` adds that `completions` directory to `fpath`.
-- Subcommands that take a tool name (`tool install`, `tool update`, `tool uninstall`, `tool which`, `tool files`, `state log`, `tool validate`) complete it from the configured tools; `tool which` also completes configured binary names.
+- Subcommands that take a tool name (`tool info`, `tool install`, `tool update`, `tool uninstall`, `tool check`, `tool which`, `tool files`, `tool validate`, `tool dev use`, `tool dev off`, `state diff`, `state log`, plus root shortcuts `install` and `update`) complete it from the configured tools; `tool which` also completes configured binary names.
 - Reload completions with `autoload -U compinit && compinit` (or restart your shell) after running `dotfiles state generate`.
 - `dotfiles completion zsh` still prints the same script for manual use.

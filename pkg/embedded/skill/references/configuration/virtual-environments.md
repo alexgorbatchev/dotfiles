@@ -133,7 +133,7 @@ source env/source
 cat > env/tools/jupyter.tool.ts << 'EOF'
 import { defineTool } from '@alexgorbatchev/dotfiles';
 export default defineTool((install) =>
-  install('manual').bin('jupyter')
+  install()
     .zsh((shell) => shell.aliases({
       jn: 'jupyter notebook',
       jl: 'jupyter lab'
