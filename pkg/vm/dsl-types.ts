@@ -1293,8 +1293,11 @@ export interface IGithubReleaseInstallParams extends ICommonInstallParams {
   ghCli?: boolean;
   /**
    * GitHub API token used to authenticate release and asset requests. Falls back to
-   * `github.token` in project config, then `GH_TOKEN` and `GITHUB_TOKEN` (or
-   * `GH_ENTERPRISE_TOKEN` and `GITHUB_ENTERPRISE_TOKEN` for non-github.com hosts).
+   * `github.token` in project config, then to host-specific environment variables.
+   * For `github.com`, `api.github.com`, `ghe.com`, and `*.ghe.com`, the order is
+   * `GH_TOKEN`, then `GITHUB_TOKEN`. For other hosts, including GitHub Enterprise Server,
+   * the order is `GH_ENTERPRISE_TOKEN`, then `GITHUB_ENTERPRISE_TOKEN`. With `ghCli`,
+   * the `gh` CLI uses its own authentication.
    */
   token?: string;
   /**
