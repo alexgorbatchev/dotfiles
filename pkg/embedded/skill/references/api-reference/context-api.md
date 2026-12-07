@@ -10,13 +10,21 @@ The `ctx` parameter in `defineTool` provides access to tool and project informat
 | `ctx.toolDir`       | Directory containing the `.tool.ts` file          |
 | `ctx.configFileDir` | Directory containing the project config file      |
 | `ctx.currentDir`    | Tool's stable `current` directory (after install) |
-| `ctx.stagingDir`    | Staging directory path during installation        |
+| `ctx.stagingDir`    | [Staging directory placeholder](#ctxstagingdir)   |
 | `ctx.projectConfig` | Full project configuration                        |
 | `ctx.systemInfo`    | Description of the target machine                 |
 | `ctx.fs`            | Read-only file operations                         |
 | `ctx.fileSystem`    | Alias of `ctx.fs`                                 |
 | `ctx.resolve`       | Resolve glob pattern to a single path             |
 | `ctx.log`           | Logger for user-facing output                     |
+
+### ctx.stagingDir
+
+In the tool factory, `ctx.stagingDir` is the literal string `{stagingDir}`. The installer
+substitutes the real staging directory in parameters that support the placeholder,
+such as [`curl-script` arguments and environment values](../installation-methods/curl-script.md#how-to-redirect-installation).
+[Lifecycle hooks](lifecycle-hooks.md#context-properties) receive the absolute staging
+directory path when that property is available for the hook.
 
 ### ctx.systemInfo
 

@@ -50,13 +50,10 @@ export default defineTool((install) =>
 
 ### Auto-Install Behavior
 
-By default (`auto: true`), zsh plugins are automatically installed during the `dotfiles generate` command. This means:
+By default (`auto: true`), `dotfiles state generate` clones missing plugins and adds
+their `source` commands to your shell init. Later runs reuse the installed revision.
 
-1. When you run `dotfiles generate`, plugins with `auto: true` are cloned/updated
-2. The plugin's `source` command is automatically added to your shell init
-3. No separate `dotfiles install` step is needed for these plugins
-
-To disable auto-installation and require explicit `dotfiles install`:
+To disable auto-installation and require explicit `dotfiles tool install`:
 
 ```typescript
 import { defineTool } from "@alexgorbatchev/dotfiles";
@@ -64,7 +61,7 @@ import { defineTool } from "@alexgorbatchev/dotfiles";
 export default defineTool((install) =>
   install("zsh-plugin", {
     repo: "jeffreytse/zsh-vi-mode",
-    auto: false, // Requires explicit `dotfiles install`
+    auto: false, // Requires explicit `dotfiles tool install`
   }),
 );
 ```
@@ -104,7 +101,6 @@ export default defineTool((install) =>
 1. **Clone**: The repository is cloned with `--depth 1` to minimize download size
 2. **Detect**: The plugin's source file is auto-detected (e.g., `*.plugin.zsh`)
 3. **Source**: A `source` command is automatically added to your shell init
-4. **Update**: On subsequent runs, `git pull --ff-only` updates the plugin (update checking via `dotfiles tool check` is not supported)
 
 ### Auto-detected Source Files
 
@@ -137,16 +133,11 @@ export default defineTool((install) =>
 
 The environment variables are set **before** the plugin is sourced, allowing you to configure the plugin's behavior.
 
-## Troubleshooting
+## Updating a Plugin
 
-### Update fails
-
-If `git pull --ff-only` fails, you may have local changes. Delete the plugin directory and reinstall, or manually reset it:
-
-```bash
-cd ~/.dotfiles/.generated/binaries/<tool-name>/current/<plugin-name>
-git reset --hard origin/HEAD
-```
+Run `dotfiles tool install --force <tool-name>` to reinstall the plugin from the
+configured repository and pick up its latest revision. The installer does not support
+checking for updates with `dotfiles tool check`.
 
 ## Related
 
