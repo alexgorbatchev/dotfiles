@@ -85,11 +85,13 @@ When a tool name is provided (e.g. 'dotfiles tool validate ripgrep'), it validat
 			// parameters of a known one are left to check here.
 			switch tool.InstallationMethod {
 			case "":
-				warnings = append(warnings, ValidationWarning{
-					ToolName: tool.Name,
-					Config:   tool.ConfigFilePath,
-					Message:  "No installation method specified (install() was called without arguments)",
-				})
+				if len(tool.Binaries) > 0 && !tool.Disabled && len(tool.InactivePlatformConfigs) == 0 {
+					errors = append(errors, ValidationError{
+						ToolName: tool.Name,
+						Config:   tool.ConfigFilePath,
+						Message:  "Tool declares .bin() without an installation method (install() was called without arguments); specify an installation method or remove .bin() for a configuration-only tool",
+					})
+				}
 			case "github-release":
 				repo, _ := tool.InstallParams["repo"].(string)
 				if strings.TrimSpace(repo) == "" {
