@@ -283,11 +283,21 @@ export interface IOnePasswordRefOptions {
 }
 
 /**
+ * 1Password secret reference URI (`op://<vault>/<item>[/<section>]/<field>[?query]`).
+ *
+ * Always includes at least `<vault>`, `<item>`, and `<field>` (with an optional `<section>`
+ * segment and optional query parameters such as `?attribute=otp` or `?ssh-format=openssh`).
+ *
+ * @see https://developer.1password.com/docs/cli/secret-reference-syntax/
+ */
+export type OnePasswordRef = `op://${string}/${string}/${string}`;
+
+/**
  * 1Password secret reference descriptor returned by `op(...)` for `shell.env()`.
  */
 export interface ISecretEnvRef {
   readonly __dotfilesSecret: "1password";
-  readonly ref: string;
+  readonly ref: OnePasswordRef;
   readonly account?: string;
   readonly optional?: boolean;
 }

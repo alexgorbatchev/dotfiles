@@ -9,6 +9,7 @@ import type {
   IPathModule,
   ISecretEnvRef,
   ISystemInfo,
+  OnePasswordRef,
   ShellStrings,
 } from "./dsl-types";
 import type { ToolConfig } from "../../packages/dashboard/src/shared/types.gen.ts";
@@ -1366,9 +1367,11 @@ export function defineTool(callback: AsyncConfigureTool, plugins: RuntimePlugin[
 export const dedentTemplate = dedentString;
 
 /**
- * Declares a 1Password secret reference (`op://vault/item[/section]/field`) for use in `shell.env()`.
+ * Declares a 1Password secret reference (`op://<vault>/<item>[/<section>]/<field>`) for use in `shell.env()`.
+ *
+ * @see https://developer.1password.com/docs/cli/secret-reference-syntax/
  */
-export function op(ref: string, options?: IOnePasswordRefOptions): ISecretEnvRef {
+export function op(ref: OnePasswordRef, options?: IOnePasswordRefOptions): ISecretEnvRef {
   if (typeof ref !== "string") {
     throw new Error("op() requires a string op:// secret reference as its first argument");
   }
