@@ -65,10 +65,14 @@ Every hook receives:
 | `currentDir`    | Stable directory for this tool (the `current` symlink)                                                                           |
 | `stagingDir`    | Absolute path of the temporary directory the installer stages into                                                               |
 | `toolDir`       | Directory holding this tool's `.tool.ts`                                                                                         |
+| `configFileDir` | Directory holding the project configuration file                                                                                 |
 | `systemInfo`    | `platform`, `arch`, `libc`, `homeDir` and `hostname` of the target machine -- see [ctx.systemInfo](context-api.md#ctxsysteminfo) |
 | `projectConfig` | Project configuration                                                                                                            |
 | `toolConfig`    | The resolved configuration of the tool being installed, as the installer sees it (`ToolConfig`)                                  |
 | `fileSystem`    | File operations -- the fifteen methods, their signatures and `IFileStats` are in [ctx.fs](utilities.md#ctxfs)                    |
+| `fs`            | Alias of `fileSystem`                                                                                                            |
+| `resolve`       | Resolve a glob pattern to a single matching path                                                                                 |
+| `replaceInFile` | Replace text matching a pattern in a file                                                                                        |
 | `log`           | Structured logging (`debug`, `info`, `warn`, `error`)                                                                            |
 | `$`             | Shell executor                                                                                                                   |
 
@@ -92,7 +96,7 @@ on every CLI invocation, so running commands from there would execute them const
 `toolConfig` is likewise hook-only, for the same kind of reason: while `defineTool` is
 still building the configuration there is nothing resolved to hand over. It carries the
 tool as the installer sees it -- `name`, `version`, `installationMethod`, `installParams`,
-`binaries`, `dependencies`, `symlinks`, `copies`, `shellConfigs`, `updateCheck`,
+`binaries`, `dependencies`, `symlinks`, `copies`, `directories`, `blocks`, `templates`, `shellConfigs`, `updateCheck`,
 `hostname`, `sudo`, `disabled` and `configFilePath` -- which is how a hook reads back a
 parameter it was configured with, such as the release it was installed from.
 

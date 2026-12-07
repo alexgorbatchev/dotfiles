@@ -11,12 +11,9 @@ Configure shell environments, aliases, completions, and functions.
 | `.bash(callback)`       | Bash                                         |
 | `.powershell(callback)` | PowerShell                                   |
 
-Each callback receives:
+Each callback receives `shell`, a shell configurator for setting up environment, aliases, completions, functions, etc.
 
-- `shell` - Shell configurator for setting up environment, aliases, completions, etc.
-- `ctx` - Context with `version` property (only available after installation)
-
-For other context properties (`toolDir`, `currentDir`, `projectConfig`, etc.), use the outer `ctx` from `defineTool`.
+For context properties (`toolDir`, `currentDir`, `projectConfig`, etc.), use the outer `ctx` from `defineTool`.
 
 ## Configurator Methods
 
@@ -192,7 +189,7 @@ source <(initFnm)
 
 - `.sourceFunction()` emits `source <(fnName)` directly without any wrapping
 - The function's stdout is sourced as shell code, running in the current shell
-- Type-safe: only accepts function names defined via `.functions()`
+- Pass the name of a function defined via `.functions()`
 
 ### `.source()` - Source Inline Shell Code Output
 

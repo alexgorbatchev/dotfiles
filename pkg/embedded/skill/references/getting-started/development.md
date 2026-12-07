@@ -2,10 +2,10 @@
 
 ```bash
 # Run Go unit tests
-go test ./...
+go test ./pkg/... ./cmd/... ./scripts/...
 
 # Run Go E2E tests
-go test ./tests/e2e/...
+go test -p 1 ./tests/e2e/...
 
 # Lint and format TypeScript client and scripts
 bun lint
@@ -13,7 +13,7 @@ bun lint
 # Type-check TypeScript client and scripts
 bun typecheck
 
-# Full check (lint + typecheck + tests + compile)
+# Full check (lint + typecheck + unused + docs-links + tests)
 bun check
 
 # Build / compile binaries
@@ -52,7 +52,7 @@ Set `DEV_PROXY` to a port to run a command through the built-in HTTP caching pro
 DEV_PROXY=3128 go run ./cmd/dotfiles --config test-project/dotfiles.config.ts tool install bat
 ```
 
-The CLI starts the proxy on `127.0.0.1:<port>` for the duration of the command and stops it on exit. While it runs, every outbound request of the installers (release API lookups and asset downloads for `github-release`, `gitea-release`, `cargo`, `dmg`, `pkg`, `curl-tar`, `curl-binary`, `curl-script`), of `dotfiles self upgrade`, and of the dashboard's README fetch goes through it. Each request is logged on stderr as `[MISS]` (fetched from the origin) or `[HIT]` (served from the cache).
+The CLI starts the proxy on `127.0.0.1:<port>` for the duration of the command and stops it on exit. While it runs, every outbound request of the installers (release API lookups and asset downloads for `github-release`, `gitea-release`, `cargo`, `dmg`, `pkg`, `curl-tar`, `curl-binary`, `curl-script`), of `dotfiles tool add`, of `dotfiles self upgrade`, and of the dashboard's README fetch goes through it. Each request is logged on stderr as `[MISS]` (fetched from the origin) or `[HIT]` (served from the cache).
 
 - Every 2xx and 3xx response is cached for 24 hours, regardless of the origin's cache headers; error responses are not cached.
 - The cache lives in `.tmp/http-proxy-cache` under the working directory. Delete that directory to clear it.

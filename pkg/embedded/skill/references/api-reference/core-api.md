@@ -10,7 +10,9 @@ import {
   dedentString, // Utility function and tagged template for dedenting
   dedentTemplate, // Alias of dedentString for tagged template dedenting
   defineConfig, // Create project configuration
+  definePlugin, // Create typed project plugins
   defineTool, // Create tool configurations
+  Libc, // Linux C library enum (Gnu, Musl, Unknown)
   Platform, // Platform enum for cross-platform configs
   secret, // Secret reference for shell.env() (see shell-integration.md)
 } from "@alexgorbatchev/dotfiles";
@@ -67,7 +69,7 @@ export default defineTool((install, ctx) => install("github-release", { repo: "o
 
 The tool is named after its file with `.tool.ts` removed, so `tools/ripgrep.tool.ts` defines `ripgrep`. A file named just `.tool.ts` leaves the tool without a name and fails the load, naming the file. Every tool is checked as the configuration loads, and the first tool that breaks a rule fails the whole load, so no command runs against a partly valid configuration. The rules for file and shell-script declarations are listed under [Declaration Checks](shell-integration.md#declaration-checks).
 
-The method passed to `install(method, ...)` must be one of the [installation methods](../installation-methods/overview.md). Any other name, such as `github-releases` for `github-release`, fails the load with an error that names the tool file, the value, and the valid methods, even in a file that is never type-checked. A `.platform()` or `.arch()` block is evaluated only for a target it matches, so a method inside it is checked only when the configuration loads for that target, which `--platform` and `--arch` select. `install()` with no method is a configuration-only tool and loads.
+The method passed to `install(method, ...)` must be one of the [installation methods](../installation-methods/overview.md). Any other name, such as `github-releases` for `github-release`, fails the load with an error that names the tool file, the value, and the valid methods, even in a file that is never type-checked. Both active and inactive `.platform()` or `.arch()` blocks are validated when the configuration loads, while `--platform` and `--arch` select which branch is active. `install()` with no method is a configuration-only tool and loads.
 
 ### Builder Methods
 
@@ -225,6 +227,7 @@ The shell methods (`.shell`, `.zsh`, `.bash`, `.powershell`) receive a configura
 | `.functions(obj)`              | Shell functions                                                                                                  |
 | `.sourceFile(path)`            | Source a file (skips if missing)                                                                                 |
 | `.sourceFunction(name)`        | Source output of a function defined via `.functions()`                                                           |
+| `.source(content)`             | Source stdout of inline shell code                                                                               |
 | `.always(script)`              | Script run on every shell init                                                                                   |
 | `.once(script)`                | Script written to a generated once-file, attributed to its `.tool.ts` source, then removed after first execution |
 
@@ -265,6 +268,7 @@ export default defineTool((install) =>
 | `Platform.Linux`   | Linux systems   |
 | `Platform.MacOS`   | macOS           |
 | `Platform.Windows` | Windows systems |
+| `Platform.All`     | All platforms   |
 
 ## Architecture
 
@@ -274,3 +278,4 @@ Enum for architecture-specific configurations.
 | --------------------- | -------------------------------- |
 | `Architecture.X86_64` | Intel/AMD 64-bit                 |
 | `Architecture.Arm64`  | ARM 64-bit (Apple Silicon, etc.) |
+| `Architecture.All`    | All architectures                |

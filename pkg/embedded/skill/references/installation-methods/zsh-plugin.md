@@ -79,7 +79,7 @@ import { defineTool } from "@alexgorbatchev/dotfiles";
 export default defineTool((install) =>
   install("zsh-plugin", {
     repo: "jeffreytse/zsh-vi-mode",
-    pluginName: "vi-mode", // Cloned to plugins/vi-mode instead of plugins/zsh-vi-mode
+    pluginName: "vi-mode", // Cloned to <binariesDir>/<toolName>/current/vi-mode instead of .../zsh-vi-mode
   }),
 );
 ```
@@ -104,8 +104,7 @@ export default defineTool((install) =>
 1. **Clone**: The repository is cloned with `--depth 1` to minimize download size
 2. **Detect**: The plugin's source file is auto-detected (e.g., `*.plugin.zsh`)
 3. **Source**: A `source` command is automatically added to your shell init
-4. **Update**: On subsequent runs, `git pull --ff-only` updates the plugin
-5. **Version**: Version is determined from git tags (e.g., `v0.1.0`) or commit hash (e.g., `abc1234`)
+4. **Update**: On subsequent runs, `git pull --ff-only` updates the plugin (update checking via `dotfiles tool check` is not supported)
 
 ### Auto-detected Source Files
 
@@ -145,7 +144,7 @@ The environment variables are set **before** the plugin is sourced, allowing you
 If `git pull --ff-only` fails, you may have local changes. Delete the plugin directory and reinstall, or manually reset it:
 
 ```bash
-cd ~/.dotfiles-generated/plugins/<plugin-name>
+cd ~/.dotfiles/.generated/binaries/<tool-name>/current/<plugin-name>
 git reset --hard origin/HEAD
 ```
 
