@@ -88,6 +88,15 @@ func TestValidateCommand_ParameterRules(t *testing.T) {
 			noWarnings: true,
 		},
 		{
+			name: "active platform without an installer rejects a shared binary",
+			tools: tsTools{"mixed": `install().bin("mixed")
+				.platform(Platform.Linux, (install) => install().zsh((shell) => shell.aliases({ ll: "ls -la" })))
+				.platform(Platform.MacOS, (install) => install("brew", { formula: "mixed" }))`},
+			extraArgs:  []string{"--platform", "linux"},
+			wantOutput: "declares .bin() without an installation method",
+			wantErr:    true,
+		},
+		{
 			name:       "disabled install() with .bin() passes",
 			tools:      tsTools{"off": `install().disable().bin("off")`},
 			wantOutput: "all valid",
