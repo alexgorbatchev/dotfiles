@@ -85,7 +85,7 @@ When a tool name is provided (e.g. 'dotfiles tool validate ripgrep'), it validat
 			// parameters of a known one are left to check here.
 			switch tool.InstallationMethod {
 			case "":
-				if len(tool.Binaries) > 0 && !tool.Disabled && len(tool.InactivePlatformConfigs) == 0 {
+				if len(tool.Binaries) > 0 && !tool.Disabled {
 					errors = append(errors, ValidationError{
 						ToolName: tool.Name,
 						Config:   tool.ConfigFilePath,
