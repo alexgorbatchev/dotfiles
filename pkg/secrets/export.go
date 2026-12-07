@@ -10,10 +10,10 @@ import (
 
 const (
 	// HashEnvVar is exported by `dotfiles secrets env` so child shells inherit the loaded
-	// manifest hash and skip invoking `dotfiles secrets env` again when already synced.
+	// manifest hash of the secrets that were loaded.
 	HashEnvVar = "__DOTFILES_SECRETS_HASH"
 	// AuthEnvVar records the effective 1Password authentication mode used when exporting
-	// secrets so switching to or from OP_SERVICE_ACCOUNT_TOKEN / OP_CONNECT_* refreshes child shells.
+	// secrets.
 	AuthEnvVar = "__DOTFILES_SECRETS_AUTH"
 )
 

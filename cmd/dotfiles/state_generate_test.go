@@ -135,7 +135,7 @@ func TestGenerateCommand_FailureLogsNameTheCause(t *testing.T) {
 
 func TestGenerateCommand_SecretsManifestAndAutoSync(t *testing.T) {
 	p := newE2EProject(t, tsTools{
-		"openai": `install().zsh(s => s.env({ OPENAI_API_KEY: op("op://Dev/App/key") }))`,
+		"openai": `install().zsh(s => s.env({ OPENAI_API_KEY: secret("1password", "op://Dev/App/key") }))`,
 	})
 	const secretVal = "generate-hook-secret-val"
 	prov := &stubSecretProvider{
@@ -199,7 +199,7 @@ func TestGenerateCommand_SecretsManifestAndAutoSync(t *testing.T) {
 
 	// 4. Failing provider logs a warning without failing `state generate`.
 	p.writeConfig(t, tsTools{
-		"openai": `install().zsh(s => s.env({ OPENAI_API_KEY: op("op://Dev/App/new-key") }))`,
+		"openai": `install().zsh(s => s.env({ OPENAI_API_KEY: secret("1password", "op://Dev/App/new-key") }))`,
 	}, "", "")
 	failProv := &stubSecretProvider{err: errors.New("1Password locked")}
 	withSecretTestHooks(t, failProv, true, func(string) string { return "" }, nil)
@@ -211,7 +211,7 @@ func TestGenerateCommand_SecretsManifestAndAutoSync(t *testing.T) {
 
 	// 5. Failed GenerateTools skips post-generate secret sync cleanly.
 	p.writeConfig(t, tsTools{
-		"badtool": `install().template({ source: "does-not-exist.tmpl", target: "~/out.txt" }).zsh(s => s.env({ SECRET_ONE: op("op://Dev/App/key") }))`,
+		"badtool": `install().template({ source: "does-not-exist.tmpl", target: "~/out.txt" }).zsh(s => s.env({ SECRET_ONE: secret("1password", "op://Dev/App/key") }))`,
 	}, "", "")
 	skipOnFailProv := &stubSecretProvider{
 		values: map[string]string{"op://Dev/App/key": "should-not-run"},

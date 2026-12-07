@@ -410,7 +410,7 @@ Existing files can also be inspected with [`--dry-run`](#global-flags).
 
 ### `dotfiles secrets`
 
-Manage 1Password-backed shell environment variables declared with [`op()`](../api-reference/shell-integration.md#1password-secrets) and configured via [`secrets`](../configuration/project-configuration.md#secrets).
+Manage 1Password-backed shell environment variables declared with [`secret()`](../api-reference/shell-integration.md#1password-secrets) and configured via [`secrets`](../configuration/project-configuration.md#secrets).
 
 #### `dotfiles secrets status`
 

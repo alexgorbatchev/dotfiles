@@ -45,14 +45,14 @@ export default defineConfig(() => ({
 		t.Fatal(err)
 	}
 
-	sharedSecrets := `import { op } from "@alexgorbatchev/dotfiles";
-export const SHARED_GH_TOKEN = op("op://Personal/GitHub/token", { account: "personal" });
+	sharedSecrets := `import { secret } from "@alexgorbatchev/dotfiles";
+export const SHARED_GH_TOKEN = secret("1password", "op://Personal/GitHub/token", { account: "personal" });
 `
 	if err := os.WriteFile(filepath.Join(sharedDir, "secrets.ts"), []byte(sharedSecrets), 0644); err != nil {
 		t.Fatal(err)
 	}
 
-	ghTool := `import { defineTool, Platform, op } from "@alexgorbatchev/dotfiles";
+	ghTool := `import { defineTool, Platform, secret } from "@alexgorbatchev/dotfiles";
 import { SHARED_GH_TOKEN } from "./_shared/secrets";
 
 export default defineTool((install) =>
@@ -65,13 +65,13 @@ export default defineTool((install) =>
     )
     .zsh((shell) =>
       shell.env({
-        OPENAI_API_KEY: op("op://Development/OpenAI/api-key", Object.assign(Object.create(null), { optional: true })),
+        OPENAI_API_KEY: secret("1password", "op://Development/OpenAI/api-key", Object.assign(Object.create(null), { optional: true })),
       }),
     )
     .platform(Platform.All, (pInstall) =>
       pInstall().bash((shell) =>
         shell.env({
-          PLATFORM_SECRET: op("op://Platform/Item/field"),
+          PLATFORM_SECRET: secret("1password", "op://Platform/Item/field"),
         }),
       ),
     ),
@@ -156,27 +156,27 @@ func TestLoaderSecretsValidationErrors(t *testing.T) {
 		{
 			name:     "invalid op URI",
 			configTS: `export default { paths: { generatedDir: "./.generated", toolConfigsDir: "./tools" } };`,
-			toolTS: `import { defineTool, op } from "@alexgorbatchev/dotfiles";
+			toolTS: `import { defineTool, secret } from "@alexgorbatchev/dotfiles";
 export default defineTool((install) =>
-  install("manual").zsh((shell) => shell.env({ TOKEN: op("https://not-op") })),
+  install("manual").zsh((shell) => shell.env({ TOKEN: secret("1password", "https://not-op") })),
 );`,
 			wantSubstr: `must start with "op://"`,
 		},
 		{
 			name:     "PATH with op rejected",
 			configTS: `export default { paths: { generatedDir: "./.generated", toolConfigsDir: "./tools" } };`,
-			toolTS: `import { defineTool, op } from "@alexgorbatchev/dotfiles";
+			toolTS: `import { defineTool, secret } from "@alexgorbatchev/dotfiles";
 export default defineTool((install) =>
-  install("manual").zsh((shell) => shell.env({ PATH: op("op://Vault/Item/field") })),
+  install("manual").zsh((shell) => shell.env({ PATH: secret("1password", "op://Vault/Item/field") })),
 );`,
 			wantSubstr: `prohibited`,
 		},
 		{
 			name:     "OP_SERVICE_ACCOUNT_TOKEN rejected",
 			configTS: `export default { paths: { generatedDir: "./.generated", toolConfigsDir: "./tools" } };`,
-			toolTS: `import { defineTool, op } from "@alexgorbatchev/dotfiles";
+			toolTS: `import { defineTool, secret } from "@alexgorbatchev/dotfiles";
 export default defineTool((install) =>
-  install("manual").zsh((shell) => shell.env({ OP_SERVICE_ACCOUNT_TOKEN: op("op://Vault/Item/field") })),
+  install("manual").zsh((shell) => shell.env({ OP_SERVICE_ACCOUNT_TOKEN: secret("1password", "op://Vault/Item/field") })),
 );`,
 			wantSubstr: `OP_SERVICE_ACCOUNT_TOKEN`,
 		},
@@ -186,9 +186,9 @@ export default defineTool((install) =>
   paths: { generatedDir: "./.generated", toolConfigsDir: "./tools" },
   secrets: { onePassword: { mode: "service" } },
 };`,
-			toolTS: `import { defineTool, op } from "@alexgorbatchev/dotfiles";
+			toolTS: `import { defineTool, secret } from "@alexgorbatchev/dotfiles";
 export default defineTool((install) =>
-  install("manual").zsh((shell) => shell.env({ API_KEY: op("op://Vault/Item/field", { account: "work" }) })),
+  install("manual").zsh((shell) => shell.env({ API_KEY: secret("1password", "op://Vault/Item/field", { account: "work" }) })),
 );`,
 			wantSubstr: `cannot specify an account`,
 		},
@@ -203,32 +203,41 @@ export default defineTool((install) => install("manual"));`,
 			wantSubstr: `secrets.onePassword.bogusKey`,
 		},
 		{
-			name:     "unknown dynamic op() option",
+			name:     "unknown dynamic secret() option",
 			configTS: `export default { paths: { generatedDir: "./.generated", toolConfigsDir: "./tools" } };`,
-			toolTS: `import { defineTool, op } from "@alexgorbatchev/dotfiles";
+			toolTS: `import { defineTool, secret } from "@alexgorbatchev/dotfiles";
 const opts = { acount: "work" } as any;
 export default defineTool((install) =>
-  install("manual").zsh((shell) => shell.env({ API_KEY: op("op://Vault/Item/field", opts) })),
+  install("manual").zsh((shell) => shell.env({ API_KEY: secret("1password", "op://Vault/Item/field", opts) })),
 );`,
-			wantSubstr: `unknown option "acount" in op()`,
+			wantSubstr: `unknown option "acount" in secret()`,
 		},
 		{
-			name:     "non-plain op() options instance",
+			name:     "non-plain secret() options instance",
 			configTS: `export default { paths: { generatedDir: "./.generated", toolConfigsDir: "./tools" } };`,
-			toolTS: `import { defineTool, op } from "@alexgorbatchev/dotfiles";
+			toolTS: `import { defineTool, secret } from "@alexgorbatchev/dotfiles";
 export default defineTool((install) =>
-  install("manual").zsh((shell) => shell.env({ API_KEY: op("op://Vault/Item/field", new Date() as any) })),
+  install("manual").zsh((shell) => shell.env({ API_KEY: secret("1password", "op://Vault/Item/field", new Date() as any) })),
 );`,
-			wantSubstr: `op() options must be a plain object`,
+			wantSubstr: `secret() options must be a plain object`,
 		},
 		{
-			name:     "invalid non-string non-op env value",
+			name:     "unknown dynamic secret provider",
+			configTS: `export default { paths: { generatedDir: "./.generated", toolConfigsDir: "./tools" } };`,
+			toolTS: `import { defineTool, secret } from "@alexgorbatchev/dotfiles";
+export default defineTool((install) =>
+  install("manual").zsh((shell) => shell.env({ API_KEY: secret("constructor" as any, "op://Vault/Item/field") })),
+);`,
+			wantSubstr: `unsupported secret provider "constructor"`,
+		},
+		{
+			name:     "invalid numeric env value",
 			configTS: `export default { paths: { generatedDir: "./.generated", toolConfigsDir: "./tools" } };`,
 			toolTS: `import { defineTool } from "@alexgorbatchev/dotfiles";
 export default defineTool((install) =>
   install("manual").zsh((shell) => shell.env({ BAD_VAL: 123 as any })),
 );`,
-			wantSubstr: `must be a string or op(...) secret reference`,
+			wantSubstr: `must be a string or secret(...) reference`,
 		},
 	}
 

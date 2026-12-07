@@ -260,7 +260,7 @@ adding to it.
 
 Configures 1Password CLI (`op`) resolution and encrypted local caching for secret
 environment variables declared with
-[`op()`](../api-reference/shell-integration.md#1password-secrets).
+[`secret()`](../api-reference/shell-integration.md#1password-secrets).
 
 | Key                   | Default  | Effect                                                                                                              |
 | --------------------- | -------- | ------------------------------------------------------------------------------------------------------------------- |
@@ -287,9 +287,8 @@ secrets: {
 },
 ```
 
-With `mode: "auto"`, dotfiles selects `"service"` when `OP_SERVICE_ACCOUNT_TOKEN` is set,
-`"connect"` when both `OP_CONNECT_HOST` and `OP_CONNECT_TOKEN` are set, and desktop
-`"account"` mode otherwise. Manage synchronization and cache lifecycle with
+With `mode: "auto"`, dotfiles selects `"connect"` when both `OP_CONNECT_HOST` and `OP_CONNECT_TOKEN` are set.
+It otherwise selects `"service"` when `OP_SERVICE_ACCOUNT_TOKEN` is set, or desktop `"account"` mode. Manage synchronization and cache lifecycle with
 [`dotfiles secrets`](../getting-started/cli-reference.md#dotfiles-secrets).
 
 ## Platform Overrides

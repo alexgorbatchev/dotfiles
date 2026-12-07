@@ -441,7 +441,7 @@ func TestDetectConflicts_SecretEnvCollisions(t *testing.T) {
 
 		conflicts := DetectConflicts(tools, "/home/user/dotfiles")
 		if len(conflicts) != 0 {
-			t.Fatalf("expected 0 conflicts for identical shared op() ref, got %+v", conflicts)
+			t.Fatalf("expected 0 conflicts for identical shared secret reference, got %+v", conflicts)
 		}
 	})
 

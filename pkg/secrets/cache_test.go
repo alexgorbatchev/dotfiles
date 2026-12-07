@@ -209,7 +209,7 @@ func TestEncryptedCacheConcurrentColdStart(t *testing.T) {
 	}
 
 	// Verify final cache on disk decrypts cleanly with the single stored key.
-	entry, err := NewEncryptedCache(osFS, store, genDir).Load(ctx, CachePath(genDir), m.Hash, "account:")
+	entry, err := NewEncryptedCache(osFS, store, genDir).Load(ctx, CachePath(genDir), m.Hash, AuthContextFingerprint(m.Secrets.OnePassword, nil))
 	if err != nil || entry.Values[CanonicalSecretKey("", "op://Dev/OpenAI/key")] != "shared-concurrent-secret" {
 		t.Fatalf("final cache load failed: entry=%+v err=%v", entry, err)
 	}

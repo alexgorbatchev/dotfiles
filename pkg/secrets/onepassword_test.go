@@ -6,6 +6,7 @@ import (
 	"io"
 	osexec "os/exec"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -361,7 +362,7 @@ func TestOnePasswordProviderFatalErrorsAndGuards(t *testing.T) {
 		// Stripping existing DOTFILES_RESOLVING_SECRETS from parent env in childEnv.
 		pEnv := NewOnePasswordProvider(runner)
 		pEnv.environ = func() []string { return []string{"FOO=bar", resolvingEnvVar + "=0"} }
-		child := pEnv.childEnv()
+		child := pEnv.childEnv(config.OnePasswordConfig{})
 		count := 0
 		for _, kv := range child {
 			if strings.HasPrefix(kv, resolvingEnvVar+"=") {
@@ -418,7 +419,7 @@ func TestOnePasswordProviderFatalErrorsAndGuards(t *testing.T) {
 		if gErr := classifyOnePasswordError("op", context.Background(), context.Background(), errors.New("raw err"), "opaque error", nil); gErr == nil || strings.Contains(gErr.Error(), "opaque error") {
 			t.Errorf("generic classify leaked stderr: %v", gErr)
 		}
-		if acctFP := AuthContextFingerprint(config.OnePasswordConfig{Account: "my-acct"}, func(string) string { return "" }); acctFP != "account:my-acct" {
+		if acctFP := AuthContextFingerprint(config.OnePasswordConfig{Account: "my-acct"}, func(string) string { return "" }); acctFP != "account:"+shortDigest("my-acct")+":none:none" {
 			t.Errorf("AuthContextFingerprint = %q", acctFP)
 		}
 		if ctxMsg := formatItemContext(&uniqueRefItem{tools: []string{"codex", "opencode"}, names: []string{"OPENAI_API_KEY"}}); ctxMsg != "[codex, opencode] OPENAI_API_KEY" {
@@ -428,4 +429,63 @@ func TestOnePasswordProviderFatalErrorsAndGuards(t *testing.T) {
 			t.Errorf("formatItemContext(no tools) = %q", ctxMsg)
 		}
 	})
+}
+
+func TestOnePasswordAuthenticationContext(t *testing.T) {
+	env := map[string]string{
+		"OP_CONNECT_HOST":          "https://connect.example.com",
+		"OP_CONNECT_TOKEN":         "connect-token",
+		"OP_SERVICE_ACCOUNT_TOKEN": "service-token",
+		"OP_ACCOUNT":               "personal",
+	}
+	getenv := func(key string) string { return env[key] }
+	p := NewOnePasswordProvider(execRunner.NewMockRunner())
+	p.getenv = getenv
+	p.environ = func() []string {
+		var entries []string
+		for key, value := range env {
+			entries = append(entries, key+"="+value)
+		}
+		return entries
+	}
+	for _, tt := range []struct {
+		mode             string
+		connect, service bool
+	}{
+		{config.OnePasswordModeAuto, true, false},
+		{config.OnePasswordModeConnect, true, false},
+		{config.OnePasswordModeService, false, true},
+		{config.OnePasswordModeAccount, false, false},
+	} {
+		t.Run(tt.mode, func(t *testing.T) {
+			cfg := config.OnePasswordConfig{Mode: tt.mode}
+			child := p.childEnv(cfg)
+			if slices.Contains(child, "OP_CONNECT_HOST="+env["OP_CONNECT_HOST"]) != tt.connect ||
+				slices.Contains(child, "OP_CONNECT_TOKEN="+env["OP_CONNECT_TOKEN"]) != tt.connect ||
+				slices.Contains(child, "OP_SERVICE_ACCOUNT_TOKEN="+env["OP_SERVICE_ACCOUNT_TOKEN"]) != tt.service {
+				t.Fatal("subprocess credentials do not match the selected mode")
+			}
+		})
+	}
+
+	auto := config.OnePasswordConfig{}
+	connect := AuthContextFingerprint(auto, getenv)
+	delete(env, "OP_CONNECT_HOST")
+	delete(env, "OP_CONNECT_TOKEN")
+	service := AuthContextFingerprint(auto, getenv)
+	if !strings.HasPrefix(connect, "connect:") || !strings.HasPrefix(service, "service:") {
+		t.Fatal("removing Connect credentials did not change the cache binding to the service account")
+	}
+	delete(env, "OP_SERVICE_ACCOUNT_TOKEN")
+	for _, mode := range []string{config.OnePasswordModeService, config.OnePasswordModeConnect} {
+		_, err := p.Resolve(context.Background(), config.OnePasswordConfig{Mode: mode}, []ResolveRequest{{Ref: "op://Vault/Item/field"}})
+		if err == nil || !strings.Contains(err.Error(), "mode requires") {
+			t.Fatalf("expected missing credentials error in %s mode, got %v", mode, err)
+		}
+	}
+	personal := AuthContextFingerprint(auto, getenv)
+	env["OP_ACCOUNT"] = "work"
+	if personal == AuthContextFingerprint(auto, getenv) {
+		t.Fatal("switching desktop accounts reused the cache binding")
+	}
 }

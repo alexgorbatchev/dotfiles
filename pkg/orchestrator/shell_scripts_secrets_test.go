@@ -67,7 +67,7 @@ func TestGenerateShellScripts_SecretsManifestAndLoader(t *testing.T) {
 		t.Fatalf("unexpected shell flags in manifest: %+v", manifest.Shells)
 	}
 
-	// Zsh gets both hash-guarded secret loader and `dotfiles secrets load` wrapper intercept.
+	// Zsh gets both secret loader and `dotfiles secrets load` wrapper intercept.
 	zshBytes, err := memFS.ReadFile("/home/user/.dotfiles/.generated/shell-scripts/main.zsh")
 	if err != nil {
 		t.Fatal(err)
@@ -77,7 +77,6 @@ func TestGenerateShellScripts_SecretsManifestAndLoader(t *testing.T) {
 		`export OPENAI_BASE="https://api.openai.com"`,
 		secrets.HashEnvVar,
 		secrets.AuthEnvVar,
-		manifest.Shells["zsh"].Hash,
 		`secrets env --shell zsh --manifest /home/user/.dotfiles/.generated/secrets-manifest.json`,
 		`[ "${1:-}" = "secrets" ] && [ "${2:-}" = "load" ]`,
 		`-h|--help) __dotfiles_help=1; break ;;`,
@@ -85,17 +84,11 @@ func TestGenerateShellScripts_SecretsManifestAndLoader(t *testing.T) {
 		`eval "$__dotfiles_secrets_out" || true`,
 		`__dotfiles_secrets_out="$(`,
 		`|| __dotfiles_rc=$?`,
-		`__dotfiles_auth_mode='service'`,
-		`*[!$' \t\r\n\v\f']*)`,
-		`[ "$__dotfiles_auth_mode" != 'account' ]`,
 		`unset __DOTFILES_SECRETS_HASH __DOTFILES_SECRETS_AUTH OPENAI_API_KEY`,
 	} {
 		if !strings.Contains(zshStr, want) {
 			t.Errorf("main.zsh missing %q:\n%s", want, zshStr)
 		}
-	}
-	if xIdx, tokIdx := strings.Index(zshStr, "set +x"), strings.Index(zshStr, "OP_SERVICE_ACCOUNT_TOKEN"); xIdx < 0 || tokIdx < 0 || xIdx > tokIdx {
-		t.Errorf("set +x must precede OP_SERVICE_ACCOUNT_TOKEN expansion in main.zsh (x=%d tok=%d)", xIdx, tokIdx)
 	}
 	// Never embed op:// or secrets directly as static exports in main.zsh.
 	if strings.Contains(zshStr, "op://") {
@@ -112,17 +105,14 @@ func TestGenerateShellScripts_SecretsManifestAndLoader(t *testing.T) {
 		t.Errorf("main.bash should not emit secret loader when bash has no secrets:\n%s", bashStr)
 	}
 
-	// PowerShell emits Invoke-Expression loader + wrapper intercept + auth mode guard.
+	// PowerShell emits Invoke-Expression loader + wrapper intercept.
 	psBytes, err := memFS.ReadFile("/home/user/.dotfiles/.generated/shell-scripts/main.ps1")
 	if err != nil {
 		t.Fatal(err)
 	}
 	psStr := string(psBytes)
 	for _, want := range []string{
-		"$__dotfiles_auth_mode -ne 'account' -or $env:" + secrets.HashEnvVar + " -ne '" + manifest.Shells["powershell"].Hash + "' -or $env:" + secrets.AuthEnvVar + " -ne 'account'",
 		"Remove-Item Env:__DOTFILES_SECRETS_HASH, Env:__DOTFILES_SECRETS_AUTH, Env:OPENAI_API_KEY -ErrorAction SilentlyContinue",
-		"$__dotfiles_ws = [char[]]@(0x20, 0x09, 0x0a, 0x0b, 0x0c, 0x0d)",
-		".Trim($__dotfiles_ws)",
 		"secrets env --shell powershell --manifest '/home/user/.dotfiles/.generated/secrets-manifest.json'",
 		"[System.Text.UTF8Encoding]::new($false)",
 		"Invoke-Expression $__dotfiles_secrets_out",
@@ -163,33 +153,15 @@ func TestGenerateShellScripts_SecretsManifestAndLoader(t *testing.T) {
 		t.Error("secrets-manifest.json must not be written when WithTx fails")
 	}
 
-	// Explicit onePassword.mode skips runtime auto-detection in generated loader.
-	explicitCfg := *projCfg
-	explicitCfg.Secrets = config.SecretsConfig{
-		OnePassword: config.OnePasswordConfig{Mode: config.OnePasswordModeService},
-	}
-	memFSExplicit := newMemFS()
-	explicitOrch := newTestOrchestrator(t, memFSExplicit, "/home/user/.dotfiles/dotfiles.config.ts")
-	if err := explicitOrch.generateShellScripts(ctx, tools, &explicitCfg); err != nil {
-		t.Fatalf("explicit generateShellScripts: %v", err)
-	}
-	explicitZsh, _ := memFSExplicit.ReadFile("/home/user/.dotfiles/.generated/shell-scripts/main.zsh")
-	if !strings.Contains(string(explicitZsh), "__dotfiles_auth_mode=service") {
-		t.Errorf("expected explicit mode auth literal in zsh loader:\n%s", string(explicitZsh))
-	}
-
-	// Real bash -x and zsh -x tests on generated loader snippet prove:
-	// 1. OP_SERVICE_ACCOUNT_TOKEN never appears in xtrace stderr.
-	// 2. Service/connect identities always revalidate (even when parent hash+mode matched), preventing token-A -> token-B inheritance.
-	// 3. Whitespace-only OP_SERVICE_ACCOUNT_TOKEN resolves to 'account' and fast-skips when account markers match.
-	// 4. xtrace is restored cleanly after both skip and load paths.
+	// Real Bash and Zsh runs check that inherited secrets are replaced, failed
+	// loads clear old values, and xtrace does not expose new assignments.
 	const tokenSentinel = "ops_SUPER_SECRET_TOKEN_SENTINEL"
 	for _, sh := range []string{"bash", "zsh"} {
 		shBin, lookErr := osexec.LookPath(sh)
 		if lookErr != nil {
 			continue
 		}
-		loader := formatShellSecretLoader(sh, "fakecli", "/tmp/m.json", "hash123", config.OnePasswordModeAuto, []string{"TOKEN_VAL", "OPT_VAL"})
+		loader := formatShellSecretLoader(sh, "fakecli", "/tmp/m.json", []string{"TOKEN_VAL", "OPT_VAL"})
 
 		// Case A: service token set + parent markers already set to hash123/service -> must NOT skip and must NOT trace token.
 		scriptService := "fakecli() { echo CALLED >&2; printf 'export TOKEN_VAL=%s\\nexport __DOTFILES_SECRETS_HASH=hash123\\nexport __DOTFILES_SECRETS_AUTH=service\\n' \"'new-from-b'\"; }\n" +
@@ -210,7 +182,7 @@ func TestGenerateShellScripts_SecretsManifestAndLoader(t *testing.T) {
 		if runErr := cmdSvc.Run(); runErr != nil {
 			t.Fatalf("%s service loader failed: %v\nstderr:\n%s", sh, runErr, errSvc.String())
 		}
-		if strings.Contains(errSvc.String(), tokenSentinel) {
+		if strings.Contains(errSvc.String(), tokenSentinel) || strings.Contains(errSvc.String(), "new-from-b") {
 			t.Fatalf("%s xtrace leaked OP_SERVICE_ACCOUNT_TOKEN in stderr:\n%s", sh, errSvc.String())
 		}
 		if !strings.Contains(errSvc.String(), "CALLED") {
@@ -240,52 +212,24 @@ func TestGenerateShellScripts_SecretsManifestAndLoader(t *testing.T) {
 			t.Fatalf("%s retained stale values/markers after failed refresh: %q", sh, string(outFail))
 		}
 
-		// Case B: ASCII whitespace-only token + matching account markers -> computes 'account', fast-skips (NO fakecli call), restores set -x.
-		scriptBlank := "fakecli() { echo UNEXPECTED_CALL >&2; }\n" +
-			"export OP_SERVICE_ACCOUNT_TOKEN=$'  \\t\\r\\n\\v\\f '\n" +
+		// An inherited account-mode secret must be revalidated too.
+		scriptAccount := "fakecli() { printf 'export TOKEN_VAL=new-account\\n'; }\n" +
+			"export OP_ACCOUNT=work\n" +
 			"export __DOTFILES_SECRETS_HASH=hash123\n" +
 			"export __DOTFILES_SECRETS_AUTH=account\n" +
-			"set -x\n" +
+			"export TOKEN_VAL=old-account\n" +
 			loader + "\n" +
-			"echo AFTER_SKIP_BLOCK\n"
-		cmdBlank := osexec.Command(shBin, "-c", scriptBlank)
-		var outBlank, errBlank bytes.Buffer
-		cmdBlank.Stdout = &outBlank
-		cmdBlank.Stderr = &errBlank
-		if runErr := cmdBlank.Run(); runErr != nil {
-			t.Fatalf("%s blank token skip failed: %v\nstderr:\n%s", sh, runErr, errBlank.String())
-		}
-		if strings.Contains(errBlank.String(), "UNEXPECTED_CALL") {
-			t.Fatalf("%s expected whitespace-only OP_SERVICE_ACCOUNT_TOKEN to resolve to 'account' and fast-skip, stderr:\n%s", sh, errBlank.String())
-		}
-		if !strings.Contains(errBlank.String(), "AFTER_SKIP_BLOCK") {
-			t.Fatalf("%s expected set -x to be restored after skip path, stderr:\n%s", sh, errBlank.String())
-		}
-
-		// Case C: U+00A0 NBSP under LC_ALL=C matches Go EffectiveMode (both classify as non-blank service mode).
-		scriptNBSP := "fakecli() { echo NBSP_CALLED >&2; }\n" +
-			"export OP_SERVICE_ACCOUNT_TOKEN=$'\\xc2\\xa0'\n" +
-			"export __DOTFILES_SECRETS_HASH=hash123\n" +
-			"export __DOTFILES_SECRETS_AUTH=account\n" +
-			loader + "\n"
-		cmdNBSP := osexec.Command(shBin, "-c", scriptNBSP)
-		cmdNBSP.Env = append(cmdNBSP.Environ(), "LC_ALL=C")
-		nbspOut, nbspErr := cmdNBSP.CombinedOutput()
-		if nbspErr != nil {
-			t.Fatalf("%s LC_ALL=C NBSP failed: %v\n%s", sh, nbspErr, string(nbspOut))
-		}
-		if !strings.Contains(string(nbspOut), "NBSP_CALLED") {
-			t.Fatalf("%s under LC_ALL=C should treat U+00A0 consistently as non-blank (matching Go), got: %q", sh, string(nbspOut))
+			"printf '%s\\n' \"$TOKEN_VAL\"\n"
+		accountOut, accountErr := osexec.Command(shBin, "-c", scriptAccount).CombinedOutput()
+		if accountErr != nil || string(bytes.TrimSpace(accountOut)) != "new-account" {
+			t.Fatalf("%s did not revalidate account secrets: %v, %q", sh, accountErr, accountOut)
 		}
 	}
 
-	// Verify secretVarNames deduplication/sorting and default empty opMode.
+	// Verify secretVarNames deduplication/sorting .
 	gotNames := secretVarNames(secrets.ShellManifest{Vars: []secrets.ManifestVar{{Name: ""}, {Name: "Z"}, {Name: "A"}, {Name: "Z"}}})
 	if len(gotNames) != 2 || gotNames[0] != "A" || gotNames[1] != "Z" {
 		t.Fatalf("secretVarNames = %v, want [A Z]", gotNames)
-	}
-	if defLoader := formatShellSecretLoader("zsh", "dotfiles", "/tmp/m.json", "h", "", nil); !strings.Contains(defLoader, "OP_SERVICE_ACCOUNT_TOKEN") {
-		t.Errorf("expected empty opMode to default to auto:\n%s", defLoader)
 	}
 	// Symlink manifest path triggers clean error return after WithTx commits.
 	symFS := newMemFS()
