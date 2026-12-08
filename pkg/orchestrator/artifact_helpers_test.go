@@ -24,6 +24,12 @@ func (f *artifactFailureFS) Remove(path string) error {
 	}
 	return f.FS.Remove(path)
 }
+func (f *artifactFailureFS) RemoveAll(path string) error {
+	if f.operation == "removeAll" && path == f.path {
+		return f.err
+	}
+	return f.FS.RemoveAll(path)
+}
 func (f *artifactFailureFS) Lstat(path string) (os.FileInfo, error) {
 	if f.operation == "lstat" && path == f.path {
 		return nil, f.err

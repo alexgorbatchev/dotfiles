@@ -154,7 +154,7 @@ func TestExternalInstallReportsRelinkingFailures(t *testing.T) {
 	for _, failure := range []struct{ operation, path string }{
 		{"remove", "/home/user/.generated/binaries/external/external/executable"},
 		{"symlink", "/home/user/.generated/binaries/external/external/executable"},
-		{"remove", "/home/user/.generated/binaries/external/current"},
+		{"removeAll", "/home/user/.generated/binaries/external/current"},
 	} {
 		t.Run(failure.operation+failure.path, func(t *testing.T) {
 			o, mem := declFixture(t)
@@ -171,6 +171,30 @@ func TestExternalInstallReportsRelinkingFailures(t *testing.T) {
 				t.Fatalf("failed installation was recorded: %+v, %v", receipt, err)
 			}
 		})
+	}
+}
+
+func TestExternalInstallReplacesManagedPayloadDirectory(t *testing.T) {
+	o, mem := declFixture(t)
+	if err := o.instRegistry.Register(&mockInstaller{name: "brew", binaries: []string{"/external/executable"}}); err != nil {
+		t.Fatal(err)
+	}
+	current := "/home/user/.generated/binaries/external/current"
+	writeDecl(t, mem, current+"/App.app/Contents/MacOS/executable", "previous managed payload")
+	if err := mem.Symlink("App.app/Contents/MacOS/executable", current+"/executable"); err != nil {
+		t.Fatal(err)
+	}
+
+	tool := &config.ToolConfig{Name: "external", InstallationMethod: "brew"}
+	if err := o.InstallTool(context.Background(), tool, declProjectConfig()); err != nil {
+		t.Fatalf("switching to an external installer failed: %v", err)
+	}
+	target, err := mem.Readlink(current)
+	if err != nil || target != "external" {
+		t.Fatalf("current = %q, %v; want link to external", target, err)
+	}
+	if exists, _ := mem.Exists("/home/user/.generated/binaries/external/external/App.app"); exists {
+		t.Fatal("managed payload leaked into the external directory")
 	}
 }
 

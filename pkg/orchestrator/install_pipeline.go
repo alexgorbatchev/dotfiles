@@ -319,8 +319,10 @@ func (o *Orchestrator) installTool(ctx context.Context, tool *config.ToolConfig,
 					}
 				}
 			}
+			// A tool that switched from a managed installer to an external one still
+			// has the promoted payload directory at current, not a link.
 			currentSymlink := filepath.Join(toolDir, "current")
-			if err := activeFSWithTx.Remove(currentSymlink); err != nil && !errors.Is(err, os.ErrNotExist) {
+			if err := o.safeRemoveAll(ctx, activeFSWithTx, currentSymlink); err != nil {
 				return fmt.Errorf("removing current external link %s: %w", currentSymlink, err)
 			}
 			return activeFSWithTx.Symlink("external", currentSymlink)
