@@ -510,8 +510,8 @@ func (o *Orchestrator) installTool(ctx context.Context, tool *config.ToolConfig,
 		o.finishDownloadCache(ctx, tool.Name, cacheSession, projCfg)
 	}
 
-	// 6. Generate completions (matches TS reconcileToolArtifacts)
-	if err := o.GenerateCompletionsForTool(ctx, tool, projCfg); err != nil {
+	// 6. Refresh generated completions after installing the binary.
+	if err := o.GenerateCompletionsForTool(config.WithOverwrite(ctx, true), tool, projCfg); err != nil {
 		o.logger.WithTag(tool.Name).Error(logger.Message(fmt.Sprintf("Failed to generate completions: %v", err)))
 	}
 

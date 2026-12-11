@@ -626,3 +626,40 @@ func TestInstallTools_DisabledAndHostnameFiltering(t *testing.T) {
 		t.Error("wrong host tool should not be installed")
 	}
 }
+
+func TestInstallToolRefreshesExistingCommandCompletion(t *testing.T) {
+	ctx := context.Background()
+	mem := newMemFS()
+	o := newTestOrchestrator(t, mem, "")
+	runner := exec.NewMockRunner()
+	o.runner = runner
+	const binary = "/usr/local/bin/comp"
+	const completion = "/generated/shell-scripts/zsh/completions/_comp"
+	runner.Register(binary, []byte("# new completion"), nil)
+	if err := o.instRegistry.Register(&mockInstaller{name: "brew", binaries: []string{binary}}); err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{"/usr/local/bin", "/generated/shell-scripts/zsh/completions"} {
+		if err := mem.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := mem.WriteFile(binary, []byte("binary"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := mem.WriteFile(completion, []byte("# old completion"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	project := &config.ProjectConfig{Paths: config.PathsConfig{HomeDir: "/home/user", GeneratedDir: "/generated", TargetDir: "/target", BinariesDir: "/binaries"}}
+	tool := &config.ToolConfig{Name: "comp", InstallationMethod: "brew", Binaries: testutil.DeclaredBinaries("comp"), ShellConfigs: &config.ShellConfigs{Zsh: &config.ShellTypeConfig{Completions: map[string]interface{}{"cmd": "comp completion zsh"}}}}
+	if err := o.InstallTool(config.WithForce(ctx, true), tool, project); err != nil {
+		t.Fatal(err)
+	}
+	got, err := mem.ReadFile(completion)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != "# new completion" {
+		t.Fatalf("completion = %q, want new completion", got)
+	}
+}

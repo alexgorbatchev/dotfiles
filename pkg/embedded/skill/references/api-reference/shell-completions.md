@@ -35,8 +35,9 @@ completion files. The difference is what each can produce:
   there is nothing to run: the command is skipped with a debug message, and the file
   appears the first time the tool installs successfully.
 
-A completion file that is already in place is not regenerated; pass `--overwrite` to
-`dotfiles generate` to replace it.
+An actual installation or update refreshes `cmd` completions from the installed
+binary. Skipped installations and ordinary `dotfiles generate` preserve existing
+files; pass `--overwrite` to regenerate them explicitly.
 
 ## Where the File Goes
 
