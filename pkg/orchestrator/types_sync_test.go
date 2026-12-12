@@ -85,8 +85,8 @@ func TestSyncTypeScriptTypesWritesTheCLIOwnedTSConfig(t *testing.T) {
 		"./node_modules/@alexgorbatchev/dotfiles/index.d.ts",
 		"./node_modules/@alexgorbatchev/dotfiles/globals.d.ts",
 		"../dotfiles.config.ts",
-		"../tools/**/*.ts",
-		"../extra-tools/**/*.ts",
+		"../tools/**/*.tool.ts",
+		"../extra-tools/**/*.tool.ts",
 		"./tool-types.d.ts",
 	}
 	if !slices.Equal(generated.Include, wantInclude) {
@@ -120,7 +120,7 @@ func TestSyncTypeScriptTypesLeavesNonTSConfigOutOfTheProgram(t *testing.T) {
 	if strings.Contains(tsconfig, "dotfiles.config.js") {
 		t.Errorf("a JavaScript configuration must not be listed for type-checking:\n%s", tsconfig)
 	}
-	if !strings.Contains(tsconfig, "../tools/**/*.ts") {
+	if !strings.Contains(tsconfig, "../tools/**/*.tool.ts") {
 		t.Errorf("tool directories must still be type-checked:\n%s", tsconfig)
 	}
 }

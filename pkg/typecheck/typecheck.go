@@ -89,7 +89,7 @@ func (p Program) TSConfig() ([]byte, error) {
 		include = append(include, p.relative(p.ConfigFile))
 	}
 	for _, dir := range p.ToolConfigsDirs {
-		include = append(include, p.relative(dir)+"/**/*.ts")
+		include = append(include, p.relative(dir)+"/**/*.tool.ts")
 	}
 	if p.RegistryFile != "" {
 		include = append(include, p.relative(p.RegistryFile))

@@ -4,13 +4,61 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"os"
+	osexec "os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/alexgorbatchev/dotfiles/internal/testutil"
 	"github.com/alexgorbatchev/dotfiles/pkg/exec"
 )
+
+func TestProgramChecksRecipesAndImportedHelpersOnly(t *testing.T) {
+	repoRoot, err := testutil.RepoRoot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	compiler, err := testutil.FindTypeScriptCompiler(repoRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	tools := filepath.Join(root, "tools", "nested")
+	if err := os.MkdirAll(tools, 0755); err != nil {
+		t.Fatal(err)
+	}
+	write := func(path, content string) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(content), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(filepath.Join(root, "index.d.ts"), "export {};\n")
+	write(filepath.Join(root, "globals.d.ts"), "declare var process: { env: Record<string, string | undefined> };\n")
+	write(filepath.Join(tools, "helper.ts"), "export const value = 1;\n")
+	write(filepath.Join(tools, "example.tool.ts"), "import { value } from './helper.ts';\nconst count: number = value;\n")
+	write(filepath.Join(tools, "standalone.ts"), "process.argv;\n")
+	program := Program{Dir: root, DeclarationsDir: root, ToolConfigsDirs: []string{filepath.Join(root, "tools")}}
+	data, err := program.TSConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(filepath.Join(root, "tsconfig.json"), string(data))
+	run := func() ([]byte, error) {
+		cmd := osexec.CommandContext(t.Context(), compiler, "--pretty", "false", "-p", filepath.Join(root, "tsconfig.json"))
+		return cmd.CombinedOutput()
+	}
+	if output, err := run(); err != nil {
+		t.Fatalf("standalone scripts must not be checked as recipes: %v\n%s", err, output)
+	}
+	write(filepath.Join(tools, "helper.ts"), "export const value = 'wrong type';\n")
+	output, err := run()
+	if err == nil || !strings.Contains(string(output), "TS2322") {
+		t.Fatalf("imported helpers must remain checked: %v\n%s", err, output)
+	}
+}
 
 func TestTSConfigPath(t *testing.T) {
 	got := TSConfigPath("/test/dir/.generated")
@@ -47,8 +95,8 @@ func TestProgramTSConfigValidation(t *testing.T) {
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		if !strings.Contains(string(data), `"../**/*.ts"`) {
-			t.Errorf("expected ../**/*.ts in tsconfig, got %s", string(data))
+		if !strings.Contains(string(data), `"../**/*.tool.ts"`) {
+			t.Errorf("expected ../**/*.tool.ts in tsconfig, got %s", string(data))
 		}
 	})
 }
@@ -87,8 +135,8 @@ func TestProgramTSConfigUsesPathsRelativeToItsDirectory(t *testing.T) {
 		"./node_modules/@alexgorbatchev/dotfiles/index.d.ts",
 		"./node_modules/@alexgorbatchev/dotfiles/globals.d.ts",
 		"../dotfiles.config.ts",
-		"../tools/**/*.ts",
-		"../extra-tools/**/*.ts",
+		"../tools/**/*.tool.ts",
+		"../extra-tools/**/*.tool.ts",
 		"./tool-types.d.ts",
 	}
 	if !slices.Equal(parsed.Include, wantInclude) {

@@ -60,7 +60,7 @@ func TestE2EGenerateWritesTypeCheckProgram(t *testing.T) {
 
 	t.Run("project tsconfig extends the generated one", func(t *testing.T) {
 		h.AssertFileContentContains("tsconfig.json", `"extends": "./.generated/tsconfig.json"`)
-		h.AssertFileContentContains(".generated/tsconfig.json", `"../tools/**/*.ts"`)
+		h.AssertFileContentContains(".generated/tsconfig.json", `"../tools/**/*.tool.ts"`)
 		h.AssertFileContentContains(".generated/tsconfig.json", `"../config.ts"`)
 		h.AssertFileContentContains(".generated/tsconfig.json", `globals.d.ts`)
 	})
