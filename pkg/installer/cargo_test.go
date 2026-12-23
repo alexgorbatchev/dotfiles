@@ -1814,11 +1814,17 @@ func createTarGzBytes(files map[string]string) ([]byte, error) {
 }
 
 func TestCargoInstaller_EndOfOptions(t *testing.T) {
+	// No host serves an archive, so the install compiles with cargo on every platform.
+	unavailable := httptest.NewServer(http.NotFoundHandler())
+	defer unavailable.Close()
+
 	runner := exec.NewMockRunner()
 	runner.Register("cargo", nil, nil)
 	fsys := fs.NewMemFS()
-	inst := NewCargoInstaller(runner, fsys, nil, nil)
+	inst := NewCargoInstaller(runner, fsys, nil, &SystemContext{OS: "linux", Arch: "amd64"})
 	inst.BinDir = "/test/bin"
+	endpoint := CargoEndpoint{Host: unavailable.URL}
+	inst.SetCargoSettings(CargoSettings{CratesIO: endpoint, GitHubRaw: endpoint, GitHubRelease: endpoint})
 
 	tool := &config.ToolConfig{
 		Name:    "ripgrep",
@@ -1840,7 +1846,10 @@ func TestCargoInstaller_EndOfOptions(t *testing.T) {
 		t.Fatalf("Install failed: %v", err)
 	}
 
-	if len(runner.History) == 0 || !slices.Equal(runner.History[0].Args, []string{"install", "--root", "/test/bin", "--version", "13.0.0", "--", "ripgrep"}) {
+	if len(runner.History) == 0 {
+		t.Fatal("cargo install was not run")
+	}
+	if !slices.Equal(runner.History[0].Args, []string{"install", "--root", "/test/bin", "--version", "13.0.0", "--", "ripgrep"}) {
 		t.Errorf("cargo install args = %v, want [install --root /test/bin --version 13.0.0 -- ripgrep]", runner.History[0].Args)
 	}
 
@@ -1849,7 +1858,10 @@ func TestCargoInstaller_EndOfOptions(t *testing.T) {
 		t.Fatalf("Uninstall failed: %v", err)
 	}
 
-	if len(runner.History) == 0 || !slices.Equal(runner.History[0].Args, []string{"uninstall", "--root", "/test/bin", "--", "ripgrep"}) {
+	if len(runner.History) == 0 {
+		t.Fatal("cargo uninstall was not run")
+	}
+	if !slices.Equal(runner.History[0].Args, []string{"uninstall", "--root", "/test/bin", "--", "ripgrep"}) {
 		t.Errorf("cargo uninstall args = %v, want [uninstall --root /test/bin -- ripgrep]", runner.History[0].Args)
 	}
 }
