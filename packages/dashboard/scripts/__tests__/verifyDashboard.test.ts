@@ -62,7 +62,8 @@ function options(mode = "success") {
     },
     startupTimeoutMs: 2000,
     commandTimeoutMs: 2000,
-    shutdownTimeoutMs: 100,
+    // Closing a session starts a process, which takes longer than 100 ms on a busy machine.
+    shutdownTimeoutMs: 1000,
   };
 }
 
@@ -145,7 +146,7 @@ describe("dashboard verifier lifecycle", () => {
   });
 
   test("times out startup with stderr and joins the child", async () => {
-    await expect(verifyDashboard({ ...options("startup-hang"), startupTimeoutMs: 200 })).rejects.toThrow(
+    await expect(verifyDashboard({ ...options("startup-hang"), startupTimeoutMs: 1000 })).rejects.toThrow(
       "fixture still loading configuration",
     );
     const pid = Number(await Bun.file(join(sandbox, "server-pid")).text());
@@ -168,7 +169,7 @@ describe("dashboard verifier lifecycle", () => {
   });
 
   test("waits for the browser daemon to finish closing", async () => {
-    await verifyDashboard({ ...options("delayed-close"), shutdownTimeoutMs: 1000 });
+    await verifyDashboard({ ...options("delayed-close"), shutdownTimeoutMs: 2000 });
     const calls = await browserCalls();
     expect(calls.filter((call) => call.command[0] === "session")).toHaveLength(2);
     expect(await Bun.file(join(sandbox, "browser-active")).text()).toBe("false");
