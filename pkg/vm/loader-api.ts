@@ -144,12 +144,12 @@ export function dedentString(text: DedentInput, ...values: unknown[]): string {
 
   const lines = str.split("\n");
 
-  while (lines.length > 0 && lines[0] && lines[0].trim().length === 0) {
+  while (lines[0] !== undefined && lines[0].trim().length === 0) {
     lines.shift();
   }
   while (lines.length > 0) {
     const last = lines[lines.length - 1];
-    if (last && last.trim().length === 0) {
+    if (last !== undefined && last.trim().length === 0) {
       lines.pop();
     } else {
       break;

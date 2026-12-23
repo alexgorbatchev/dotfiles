@@ -210,6 +210,41 @@ func TestLoaderAPIFeatures(t *testing.T) {
 	}
 }
 
+func TestDedentStringDropsSurroundingBlankLines(t *testing.T) {
+	tempDir := t.TempDir()
+	toolsDir := filepath.Join(tempDir, "tools")
+	if err := os.MkdirAll(toolsDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	files := map[string]string{
+		filepath.Join(tempDir, "config.ts"): `export default { paths: { toolConfigsDir: "./tools" } };`,
+		filepath.Join(toolsDir, "dedent.tool.ts"): `
+			import { defineTool, dedentString } from "@dotfiles/cli";
+			export default defineTool((install) =>
+				install().block("~/.gitconfig", {
+					id: "dedent",
+					content: dedentString("\n\n  [alias]\n    pr = one\n\n  \n"),
+				}),
+			);`,
+	}
+	for path, content := range files {
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	_, tools, _, err := LoadTypeScriptConfig(logger.New(logger.Config{Writer: &bytes.Buffer{}}), fs.NewMemFS(), filepath.Join(tempDir, "config.ts"))
+	if err != nil {
+		t.Fatalf("loading configuration: %v", err)
+	}
+	if len(tools["dedent"].Blocks) != 1 {
+		t.Fatalf("got %d blocks, want 1", len(tools["dedent"].Blocks))
+	}
+	if got, want := tools["dedent"].Blocks[0].Content, "[alias]\n  pr = one"; got != want {
+		t.Errorf("block content = %q, want %q", got, want)
+	}
+}
+
 func TestTranspileTSError(t *testing.T) {
 	invalidTS := "const x: = ;"
 	_, err := transpileTS(invalidTS)
