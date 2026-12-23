@@ -5,7 +5,7 @@
     "": {
       "name": "dotfiles",
       "devDependencies": {
-        "@alexgorbatchev/typescript-ai-policy": "13.0.0",
+        "@alexgorbatchev/typescript-ai-policy": "github:alexgorbatchev/typescript-ai-policy#d2f30448d37280a4242d76f98aa90fb8ebfeb65a",
         "@dprint/json": "^0.24.0",
         "@dprint/markdown": "^0.24.0",
         "bun-plugin-tailwind": "^0.1.2",
@@ -40,7 +40,7 @@
         "@types/node": "catalog:system",
         "bun-plugin-tailwind": "^0.1.2",
         "tailwindcss": "^4.3.3",
-        "ts-unused": "5.0.2",
+        "ts-unused": "github:alexgorbatchev/ts-unused#014dbdaab477317559db126babf891a22e75daaf",
         "tw-animate-css": "^1.4.0",
         "typescript": "catalog:typescript",
       },
@@ -85,7 +85,7 @@
   "packages": {
     "@adobe/css-tools": ["@adobe/css-tools@4.5.0", "", {}, "sha512-6OzddxPio9UiWTCemp4N8cYLV2ZN1ncRnV1cVGtve7dhPOtRkleRyx32GQCYSwDYgaHU3USMm84tNsvKzRCa1Q=="],
 
-    "@alexgorbatchev/typescript-ai-policy": ["@alexgorbatchev/typescript-ai-policy@13.0.0", "", { "dependencies": { "commander": "^14.0.3", "minimatch": "^10.2.5", "package-manager-detector": "^1.6.0" }, "peerDependencies": { "@typescript/native-preview": "*", "oxfmt": "^0.49.0", "oxlint": "^1.64.0", "typescript": ">=6.0.3" }, "optionalPeers": ["@typescript/native-preview", "typescript"], "bin": { "typescript-ai-policy": "dist/bin/typescript-ai-policy.js" } }, "sha512-i4uMBfqDLrn8GiK8ABL28eAT0WjKrqIQeIx8vqn1NhxsQMigGhSBvNieNeyWuUzOZR7JM2Luw4RWmsimEaa36A=="],
+    "@alexgorbatchev/typescript-ai-policy": ["@alexgorbatchev/typescript-ai-policy@github:alexgorbatchev/typescript-ai-policy#d2f3044", { "dependencies": { "commander": "^14.0.3", "minimatch": "^10.2.5", "package-manager-detector": "^1.6.0" }, "peerDependencies": { "@typescript/native-preview": "*", "oxfmt": "^0.49.0", "oxlint": "^1.64.0", "typescript": ">=6.0.3" }, "optionalPeers": ["@typescript/native-preview", "typescript"], "bin": { "typescript-ai-policy": "./dist/bin/typescript-ai-policy.js" } }, "alexgorbatchev-typescript-ai-policy-d2f3044", "sha512-ocmTozirZrcE5D9PLy71I1JTdiEsO/b/c3+vG9pG7dFDTbxLiIkZarjbDF91NaV3cFrLDpalDe2j8Rzuk1PYDw=="],
 
     "@astrojs/compiler-binding": ["@astrojs/compiler-binding@0.4.1", "", { "optionalDependencies": { "@astrojs/compiler-binding-android-arm64": "0.4.1", "@astrojs/compiler-binding-darwin-arm64": "0.4.1", "@astrojs/compiler-binding-darwin-x64": "0.4.1", "@astrojs/compiler-binding-linux-arm64-gnu": "0.4.1", "@astrojs/compiler-binding-linux-arm64-musl": "0.4.1", "@astrojs/compiler-binding-linux-x64-gnu": "0.4.1", "@astrojs/compiler-binding-linux-x64-musl": "0.4.1", "@astrojs/compiler-binding-wasm32-wasi": "0.4.1", "@astrojs/compiler-binding-win32-arm64-msvc": "0.4.1", "@astrojs/compiler-binding-win32-x64-msvc": "0.4.1" } }, "sha512-ZYVDW1P58OXyxqZbOMp+/2U9KA7y2esIx9r4pWdpZ/l6fCZhaw4ul+D7EgpRVxYLkyTWqzANbTTUFGPFP8zDHA=="],
 
@@ -1473,7 +1473,7 @@
 
     "trough": ["trough@2.2.0", "", {}, "sha512-tmMpK00BjZiUyVyvrBK7knerNgmgvcV/KLVyuma/SC+TQN167GrMRciANTz09+k3zW8L8t60jWO1GpfkZdjTaw=="],
 
-    "ts-unused": ["ts-unused@5.0.2", "", { "dependencies": { "typescript": "7.1.0-beta", "yargs": "18.2.0" }, "bin": { "ts-unused": "dist/cli.js" } }, "sha512-WAsSWr4FRBWb+cvUsFfEZ+ccZdFWUy3AN/O4o3vf0T29qU7kC69p6mAKPvL/Ju2UEohFpzyoai5q9OJ+0Uu59w=="],
+    "ts-unused": ["ts-unused@github:alexgorbatchev/ts-unused#014dbda", { "dependencies": { "typescript": "7.1.0-beta", "yargs": "18.2.0" }, "bin": { "ts-unused": "dist/cli.js" } }, "alexgorbatchev-ts-unused-014dbda", "sha512-Z8jaVCMh7uX1MsD9BEAwmIBKNV+IwjxWNpdwqerRe6ftKrSRxWNzVaJl4aUHaEw8rzQvma4HJvpYlIZPru3m+A=="],
 
     "tsd": ["tsd@0.33.0", "", { "dependencies": { "@tsd/typescript": "^5.9.2", "eslint-formatter-pretty": "^4.1.0", "globby": "^11.0.1", "jest-diff": "^29.0.3", "meow": "^9.0.0", "path-exists": "^4.0.0", "read-pkg-up": "^7.0.0" }, "bin": { "tsd": "dist/cli.js" } }, "sha512-/PQtykJFVw90QICG7zyPDMIyueOXKL7jOJVoX5pILnb3Ux+7QqynOxfVvarE+K+yi7BZyOSY4r+OZNWSWRiEwQ=="],
 

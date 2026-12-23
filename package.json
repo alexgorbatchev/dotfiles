@@ -30,7 +30,7 @@
     "docs": "bun --cwd packages/docs build"
   },
   "devDependencies": {
-    "@alexgorbatchev/typescript-ai-policy": "13.0.0",
+    "@alexgorbatchev/typescript-ai-policy": "github:alexgorbatchev/typescript-ai-policy#d2f30448d37280a4242d76f98aa90fb8ebfeb65a",
     "@dprint/json": "^0.24.0",
     "@dprint/markdown": "^0.24.0",
     "bun-plugin-tailwind": "^0.1.2",
