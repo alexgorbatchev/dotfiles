@@ -1,0 +1,66 @@
+---
+import { composeTool } from "../home/composeTool";
+import { COMPOSER_PARTS, COMPOSER_SOURCES } from "../home/constants";
+import { tokenizeCode } from "../home/tokenizeCode";
+
+const lines = composeTool("github-release", new Set(COMPOSER_PARTS.filter(({ on }) => on).map(({ id }) => id)));
+---
+
+<section class="band composer" id="file">
+  <div class="gutter">
+    <h2>One file holds everything about a tool</h2>
+    <p class="lead">
+      Where it comes from, the config it reads, the shell setup it needs. Switch parts on and off to see the definition
+      change, and what <code>dotfiles generate</code> writes for it.
+    </p>
+    <div class="composer-grid">
+      <form>
+        <fieldset>
+          <legend>Install GitHub's CLI from</legend>
+          <div class="segments">
+            {
+              COMPOSER_SOURCES.map(({ id, label }) => (
+                <label data-part="source">
+                  <input type="radio" name="source" value={id} checked={id === "github-release"} />
+                  <span>{label}</span>
+                </label>
+              ))
+            }
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Then</legend>
+          {
+            COMPOSER_PARTS.map(({ id, label, on }) => (
+              <label class="switch" data-part={id}>
+                <input type="checkbox" name={id} checked={on} />
+                <span>{label}</span>
+              </label>
+            ))
+          }
+        </fieldset>
+      </form>
+      <figure class="code">
+        <figcaption>~/.dotfiles/tools/gh/gh.tool.ts</figcaption>
+        <pre tabindex="0"><code data-code>{lines.map(({ text, part }) => <span class="line" data-part={part}>{tokenizeCode(text).map((token) => <span class={token.kind}>{token.text}</span>)}</span>)}</code></pre>
+      </figure>
+      <div class="artifacts">
+        <h3>What lands on your machine</h3>
+        <dl>
+          <div data-artifact="shim">
+            <dt>.generated/bin/gh</dt>
+            <dd>The script on your PATH. It installs gh on first use, then hands over to it.</dd>
+          </div>
+          {
+            COMPOSER_PARTS.map(({ id, where, artifact, isLiteral, on }) => (
+              <div data-artifact={id} hidden={!on}>
+                <dt>{where}</dt>
+                <dd class:list={{ literal: isLiteral }}>{artifact}</dd>
+              </div>
+            ))
+          }
+        </dl>
+      </div>
+    </div>
+  </div>
+</section>

@@ -1,0 +1,41 @@
+---
+import { INSTALL_METHODS } from "../home/constants";
+import { tokenizeCode } from "../home/tokenizeCode";
+
+const base = import.meta.env.BASE_URL;
+---
+
+<section class="band methods" id="methods">
+  <div class="gutter">
+    <div class="method-intro">
+      <h2>There is no registry to wait for</h2>
+      <p class="lead">
+        If a tool has a release, a package or just a URL, you can declare it today. Pick one of the {INSTALL_METHODS.length} sources.
+      </p>
+    </div>
+    <div class="method-panels">
+        {
+          INSTALL_METHODS.map(({ id, scope, use, example }, index) => (
+            <div data-method={id} hidden={index !== 0}>
+              <p>
+                <strong>{scope}.</strong> {use}
+              </p>
+              <pre tabindex="0"><code>{example.split("\n").map((line) => <span class="line">{tokenizeCode(line).map((token) => <span class={token.kind}>{token.text}</span>)}</span>)}</code></pre>
+              <a href={`${base}installation-methods/${id}/`}>{id} options</a>
+            </div>
+          ))
+        }
+    </div>
+    <fieldset class="method-list">
+      <legend>Installation method</legend>
+      {
+        INSTALL_METHODS.map(({ id }, index) => (
+          <label>
+            <input type="radio" name="method" value={id} checked={index === 0} />
+            <span>{id}</span>
+          </label>
+        ))
+      }
+    </fieldset>
+  </div>
+</section>

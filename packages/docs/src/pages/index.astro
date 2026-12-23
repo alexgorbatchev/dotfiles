@@ -1,0 +1,50 @@
+---
+import Composer from "../sections/Composer.astro";
+import Drift from "../sections/Drift.astro";
+import Extras from "../sections/Extras.astro";
+import Hero from "../sections/Hero.astro";
+import Methods from "../sections/Methods.astro";
+import Start from "../sections/Start.astro";
+import social from "../assets/social.jpg";
+import "../styles/home.css";
+
+const title = "dotfiles: call a tool, it installs itself";
+const description =
+  "Describe your command-line tools, config files and shell setup in TypeScript. Each tool installs itself the first time you call it.";
+const url = new URL(import.meta.env.BASE_URL, Astro.site);
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#ff4a26" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={url} />
+    <meta property="og:image" content={new URL(social.src, Astro.site)} />
+    <meta property="og:image:alt" content="Call a tool. It installs itself." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="canonical" href={url} />
+    <link rel="icon" type="image/svg+xml" href={`${import.meta.env.BASE_URL}favicon.svg`} />
+  </head>
+  <body>
+    <Hero />
+    <main>
+      <Composer />
+      <Methods />
+      <Drift />
+      <Extras />
+    </main>
+    <Start />
+    <script>
+      import { mountHome } from "../home/mountHome";
+
+      void mountHome();
+    </script>
+  </body>
+</html>

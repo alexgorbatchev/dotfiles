@@ -69,6 +69,8 @@ export interface IDocsLinkCheckInput {
   entryPage: string;
   /** Subdirectory of `docsRoot` that the website publishes, relative to `docsRoot`. */
   publishedDirectory: string;
+  /** Site paths, without slashes around them, that the website generates from files outside `docsRoot`. */
+  generatedPages: ReadonlySet<string>;
   /** Parsed markdown pages keyed by path (same root as `docsRoot`). */
   documents: ReadonlyMap<string, IParsedMarkdownDocument>;
   /** Every file under `docsRoot`, markdown or not, keyed the same way as `documents`. */

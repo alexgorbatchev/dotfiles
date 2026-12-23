@@ -22,9 +22,10 @@ export default defineConfig({
   integrations: [
     starlight({
       title: "@dotfiles",
+      customCss: ["./src/styles/docs.css"],
       social: [{ icon: "github", label: "GitHub", href: "https://github.com/alexgorbatchev/dotfiles" }],
       sidebar: [
-        { label: "Overview", link: "/" },
+        { label: "Overview", link: "/overview/" },
         { label: "Tool Creation Guide", link: "/make-tool/" },
         {
           label: "Getting Started",

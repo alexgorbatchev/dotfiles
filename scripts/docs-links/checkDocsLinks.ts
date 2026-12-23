@@ -189,6 +189,7 @@ function checkSidebarEntry(
   }
   const isSiteRoot = entry.kind === "link" && entry.value.replaceAll("/", "") === "";
   if (isSiteRoot || (entry.kind === "link" && isExternal(entry.value))) return [];
+  if (input.generatedPages.has(entry.value.replaceAll(/^\/+|\/+$/g, ""))) return [];
   const pages = sidebarPathToPages(input, entry.value);
   if (pages.length === 0) {
     problems.push({

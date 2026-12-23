@@ -1,0 +1,52 @@
+---
+const base = import.meta.env.BASE_URL;
+
+const EXTRAS = [
+  {
+    title: "Per-machine differences",
+    text: "Override any part of a tool by platform or CPU, or limit it to certain hostnames.",
+    href: "configuration/platform-specific/",
+  },
+  {
+    title: "Works outside your shell",
+    text: "Each command is an ordinary executable, so editors, launchers and scripts can run it too once they share your PATH.",
+    href: "api-reference/core-api/#binname-runtime-behavior",
+  },
+  {
+    title: "Zsh, Bash and PowerShell",
+    text: "Set a variable or add to PATH once and get it in all three. Each shell can have its own setup too.",
+    href: "api-reference/shell-integration/",
+  },
+  {
+    title: "Secrets from 1Password",
+    text: "Reference a vault item instead of pasting a token. The local copy is encrypted.",
+    href: "api-reference/shell-integration/#1password-secrets",
+  },
+  {
+    title: "Hooks and plugins",
+    text: "Run TypeScript before or after any install step, and add your own typed methods.",
+    href: "api-reference/lifecycle-hooks/",
+  },
+  {
+    title: "A skill for coding agents",
+    text: "The CLI ships the instructions an agent needs to write a tool definition for you.",
+    href: "getting-started/cli-reference/#dotfiles-skill",
+  },
+];
+---
+
+<section class="band extras">
+  <div class="gutter">
+    <h2>And the parts you'd otherwise script yourself</h2>
+    <ul>
+      {
+        EXTRAS.map(({ title, text, href }) => (
+          <li>
+            <a href={`${base}${href}`}>{title}</a>
+            <p>{text}</p>
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+</section>

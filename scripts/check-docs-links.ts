@@ -19,6 +19,8 @@ const DOCS_ROOT = ".agents/skills/dotfiles";
 const ENTRY_PAGE = "SKILL.md";
 const PUBLISHED_DIRECTORY = "references";
 const SIDEBAR_CONFIG = "packages/docs/astro.config.mjs";
+/** `packages/docs/sync.ts` writes this page from the root README. */
+const GENERATED_PAGES: ReadonlySet<string> = new Set(["overview"]);
 
 function log(message: string): void {
   process.stdout.write(`${message}\n`);
@@ -47,6 +49,7 @@ async function main(): Promise<number> {
     docsRoot: DOCS_ROOT,
     entryPage: ENTRY_PAGE,
     publishedDirectory: PUBLISHED_DIRECTORY,
+    generatedPages: GENERATED_PAGES,
     documents,
     files,
     sidebar,

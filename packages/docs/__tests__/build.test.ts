@@ -13,6 +13,7 @@ const MARKDOWN_HREF_PATTERN = /\.md(?:#.*)?$/;
 const BUILD_TIMEOUT_MS = 180_000;
 // Starlight decorates every heading with a `.sl-anchor-link`; only the links written in the source count.
 const CONTENT_LINK_SELECTOR = ".sl-markdown-content a:not(.sl-anchor-link)";
+const HOME_LINK_SELECTOR = ".hero a, .band a, .start a";
 
 async function readPage(route: string): Promise<string> {
   return Bun.file(path.join(distDir, route, "index.html")).text();
@@ -46,6 +47,11 @@ describe("site build", () => {
 
   test("resolves every internal link and anchor across all built pages", async () => {
     expect(await findBrokenInternalLinks(distDir, "/dotfiles/", CONTENT_LINK_SELECTOR)).toEqual([]);
+  });
+
+  test("resolves every link on the home page", async () => {
+    expect(await collectHrefs(await readPage("."), HOME_LINK_SELECTOR)).toContain("/dotfiles/overview/");
+    expect(await findBrokenInternalLinks(distDir, "/dotfiles/", HOME_LINK_SELECTOR)).toEqual([]);
   });
 
   test("rewrites a parent-relative link with a fragment", async () => {

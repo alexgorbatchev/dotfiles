@@ -1,0 +1,44 @@
+---
+import Icon from "./Icon.astro";
+import { DRIFT_BASE } from "../home/constants";
+
+const base = import.meta.env.BASE_URL;
+---
+
+<section class="band drift" id="drift">
+  <div class="gutter">
+    <h2>Your hand edits survive</h2>
+    <p class="lead">
+      dotfiles remembers what it last wrote, so it can tell your change from its own. Type in either file, or start from
+      one of these.
+    </p>
+    <div class="scenarios">
+      <button class="button" type="button" data-edit="disk"><Icon name="pencil" />Edit on disk</button>
+      <button class="button" type="button" data-edit="repo"><Icon name="pencil" />Edit in the repo</button>
+      <button class="button" type="button" data-edit="both"><Icon name="pencil" />Edit both</button>
+      <button class="button" type="button" data-edit="clash"><Icon name="pencil" />Edit the same line</button>
+      <button class="button" type="button" data-edit="reset"><Icon name="undo" />Reset</button>
+    </div>
+    <div class="files">
+      <div class="file">
+        <label for="repo-file">In your repo: gitconfig.template</label>
+        <textarea id="repo-file" rows="11" spellcheck="false" autocapitalize="off">{DRIFT_BASE}</textarea>
+      </div>
+      <div class="verdict">
+        <p>dotfiles state diff</p>
+        <p class="state" data-state>in-sync</p>
+        <p data-summary role="status">Nothing to do.</p>
+        <button class="button solid" type="button" data-generate><Icon name="sync" />Run dotfiles generate</button>
+      </div>
+      <div class="file">
+        <label for="disk-file">On disk: ~/.gitconfig</label>
+        <textarea id="disk-file" rows="11" spellcheck="false" autocapitalize="off">{DRIFT_BASE}</textarea>
+      </div>
+    </div>
+    <p>
+      Merging is the default. Each file can instead <a
+        href={`${base}api-reference/shell-integration/#conflict-policies`}>keep yours, or take the repo's and back yours up</a
+      >.
+    </p>
+  </div>
+</section>

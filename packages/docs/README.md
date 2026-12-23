@@ -10,9 +10,21 @@ The documentation site is served at `https://alexgorbatchev.github.io/dotfiles/`
 
 The canonical source of truth for all documentation is `pkg/embedded/skill/`. `.agents/skills/dotfiles` is a relative symlink to that directory.
 
+- `src/pages/index.astro` is the home page. Its sections are in `src/sections/` and their behavior is in `src/home/`.
+- `packages/docs/sync.ts` copies the root `README.md` to the Overview page at `/overview/`.
 - `packages/docs/sync.ts` copies skill references from `.agents/skills/dotfiles/` into `src/content/docs/`.
 - It rewrites relative markdown links (`.md`) to clean Starlight web routes at build time.
 - It also copies `scripts/managed-installer/install.sh` to `public/install.sh` so the hosted install script is always published from the current tree.
+
+## Home page
+
+The home page replays recorded CLI behavior in the browser. Keep it accurate when the CLI changes:
+
+- `REPLAY_TOOLS` in `src/home/constants.ts` holds release asset names, sizes and version output recorded from a real run. Record them again rather than editing them by hand.
+- `src/home/mergeText.ts` reproduces `drift.Merge` from `pkg/drift`, including which lines a conflict covers. Its test cases are outputs of the Go function.
+- Every definition the page can show is type-checked against the generated declarations by `src/home/__tests__/composeTool.test.ts`, which needs `just prepare`.
+
+Overpass and Overpass Mono are bundled in `src/assets/fonts/` under the SIL Open Font License.
 
 ## Commands
 

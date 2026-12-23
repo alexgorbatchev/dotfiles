@@ -1,0 +1,47 @@
+---
+import Icon from "./Icon.astro";
+
+const base = import.meta.env.BASE_URL;
+const INSTALL = "curl -fsSL https://alexgorbatchev.github.io/dotfiles/install.sh | bash";
+const SOURCE = 'source "$HOME/.dotfiles/.generated/shell-scripts/main.zsh"';
+
+/** Lets a long command wrap after a slash instead of in the middle of a name. */
+function splitAtSlashes(command: string): string[] {
+  return command.split(/(?<=\/)/);
+}
+---
+
+<footer class="start" id="start">
+  <div class="gutter">
+    <h2>Start with an empty directory</h2>
+    <ol>
+      <li>
+        <p>Make <code>~/.dotfiles</code>, go there, and run the installer. It asks before it writes anything.</p>
+        <div class="command">
+          <pre tabindex="0"><code>{splitAtSlashes(INSTALL).map((part) => <>{part}<wbr /></>)}</code></pre>
+          <button class="button" type="button" data-copy={INSTALL}><Icon name="copy" /><span>Copy</span></button>
+        </div>
+      </li>
+      <li>
+        <p>Load the result from <code>~/.zshrc</code>.</p>
+        <div class="command">
+          <pre tabindex="0"><code>{splitAtSlashes(SOURCE).map((part) => <>{part}<wbr /></>)}</code></pre>
+          <button class="button" type="button" data-copy={SOURCE}><Icon name="copy" /><span>Copy</span></button>
+        </div>
+      </li>
+      <li>
+        <p>
+          <a href={`${base}make-tool/`}>Write your first tool file</a>, run <code>dotfiles generate</code>, and call it.
+        </p>
+      </li>
+    </ol>
+  </div>
+  <canvas class="board" id="closing-board" aria-hidden="true"></canvas>
+  <div class="gutter foot">
+    <span class="wordmark">@dotfiles</span>
+    <a href={`${base}overview/`}>Docs</a>
+    <a href={`${base}getting-started/cli-reference/`}>Commands</a>
+    <a href="https://github.com/alexgorbatchev/dotfiles/releases">Releases</a>
+    <a href="https://github.com/alexgorbatchev/dotfiles">GitHub</a>
+  </div>
+</footer>

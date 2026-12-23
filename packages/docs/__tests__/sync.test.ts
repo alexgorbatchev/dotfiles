@@ -43,7 +43,7 @@ describe("documentation sync", () => {
   test("content docs contains no extra or orphaned files", () => {
     const contentFiles = Array.from(new Bun.Glob("**/*").scanSync({ cwd: tmpDir }))
       .filter((file) => !fs.statSync(path.join(tmpDir, file)).isDirectory())
-      .filter((file) => file !== "index.md" && file !== ".gitkeep" && file !== "install.sh")
+      .filter((file) => file !== "overview.md" && file !== ".gitkeep" && file !== "install.sh")
       .sort();
 
     for (const relFile of contentFiles) {
@@ -80,27 +80,27 @@ describe("documentation sync", () => {
     expect(content).toContain("dotfiles tool add");
   });
 
-  test("creates install.sh and index.md in output directory", () => {
+  test("creates install.sh and overview.md in output directory", () => {
     const installerPath = path.join(tmpDir, "install.sh");
     expect(fs.existsSync(installerPath)).toBe(true);
     const expectedInstaller = fs.readFileSync(path.join(REPO_ROOT, "scripts/managed-installer/install.sh"), "utf8");
     expect(fs.readFileSync(installerPath, "utf8")).toBe(expectedInstaller);
 
-    const indexPath = path.join(tmpDir, "index.md");
-    expect(fs.existsSync(indexPath)).toBe(true);
-    const indexContent = fs.readFileSync(indexPath, "utf8");
+    const overviewPath = path.join(tmpDir, "overview.md");
+    expect(fs.existsSync(overviewPath)).toBe(true);
+    const overviewContent = fs.readFileSync(overviewPath, "utf8");
 
     const rootReadme = fs.readFileSync(path.join(REPO_ROOT, "README.md"), "utf8");
     const rootH1Match = rootReadme.match(/^#\s+(.+)$/m);
     assert(rootH1Match !== null);
     const expectedTitle = rootH1Match[1];
-    expect(indexContent).toMatch(new RegExp(`^---\\ntitle: "${expectedTitle}"\\n---`));
+    expect(overviewContent).toMatch(new RegExp(`^---\\ntitle: "${expectedTitle}"\\n---`));
 
     const expectedBody = rootReadme
       .replace(/^#\s+(.+)$\n*/m, "")
       .replace(/\]\((?:\.agents\/skills\/dotfiles|pkg\/embedded\/skill)\/references\//g, "](")
       .trim();
-    const actualBody = indexContent.replace(/^---[\s\S]*?---\n*/, "").trim();
+    const actualBody = overviewContent.replace(/^---[\s\S]*?---\n*/, "").trim();
     expect(actualBody).toBe(expectedBody);
     expect(actualBody).not.toContain("pkg/embedded/skill/references/");
     expect(actualBody).not.toContain(".agents/skills/dotfiles/references/");

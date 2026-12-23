@@ -28,6 +28,7 @@ function buildInput(
     docsRoot: DOCS_ROOT,
     entryPage: "SKILL.md",
     publishedDirectory: "references",
+    generatedPages: new Set(["overview"]),
     documents,
     files,
     sidebar: parseStarlightSidebar(SIDEBAR_FILE, sidebarSource),
@@ -243,6 +244,19 @@ describe("checkDocsLinks reachability", () => {
     );
 
     expect(result.problems).toEqual([]);
+  });
+
+  test("accepts sidebar links to pages the website generates itself", () => {
+    const result = checkDocsLinks(
+      buildInput(
+        { "SKILL.md": page("# Skill") },
+        '{ link: "/overview/" }, { slug: "overview" }, { link: "/overviews/" }',
+      ),
+    );
+
+    expect(result.problems.map(({ message }) => message)).toEqual([
+      'sidebar link "/overviews/" does not match any page under references/',
+    ]);
   });
 
   test("reports sidebar entries that select no page and a sidebar the parser cannot read", () => {

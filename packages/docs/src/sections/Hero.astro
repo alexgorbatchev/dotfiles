@@ -1,0 +1,70 @@
+---
+import Icon from "./Icon.astro";
+import { MACHINES, REPLAY_TOOLS } from "../home/constants";
+
+const base = import.meta.env.BASE_URL;
+---
+
+<header class="hero" id="console">
+  <nav class="gutter" aria-label="Main">
+    <a class="wordmark" href={base}>@dotfiles</a>
+    <a href={`${base}overview/`}>Docs</a>
+    <a href={`${base}make-tool/`}>Tool guide</a>
+    <a href="https://github.com/alexgorbatchev/dotfiles">GitHub</a>
+  </nav>
+  <div class="pitch gutter">
+    <h1><span>Call a tool.</span> <span>It installs itself.</span></h1>
+    <div>
+      <p>
+        Describe your command-line tools, config files and shell setup in TypeScript. dotfiles puts a small script on
+        your PATH for each command, and the first call downloads the real thing.
+      </p>
+      <p class="actions">
+        <a class="button solid" href="#start"><Icon name="download" />Install dotfiles</a>
+        <a class="button" href={`${base}overview/`}><Icon name="book" />Read the docs</a>
+      </p>
+    </div>
+  </div>
+  <canvas class="board" aria-hidden="true"></canvas>
+  <div class="terminal">
+    <div class="gutter">
+      <div class="entry">
+        <form>
+          <label for="command">Run a command</label>
+          <div class="prompt">
+            <span aria-hidden="true">$</span>
+            <input
+              id="command"
+              value="rg --version"
+              autocomplete="off"
+              autocapitalize="off"
+              autocorrect="off"
+              spellcheck="false"
+            />
+            <button class="button" type="submit"><Icon name="play" />Run</button>
+          </div>
+        </form>
+        <div class="picks">
+          {REPLAY_TOOLS.map(({ command }) => (
+            <button type="button" data-run={command}>
+              <Icon name="download" />
+              <Icon name="check" />
+              {command}
+            </button>
+          ))}
+        </div>
+        <p class="machine">
+          <label for="machine">Simulated machine</label>
+          <select id="machine">
+            {MACHINES.map(({ id, label }) => <option value={id}>{label}</option>)}
+          </select>
+        </p>
+      </div>
+      <div class="result">
+        <p data-status role="status">Every command here is declared, and none is installed yet.</p>
+        <div class="log" data-log tabindex="0" role="log" aria-label="Terminal output"></div>
+        <p class="fine">A replay in your browser. File names, sizes and versions were recorded from dotfiles 3.2.1.</p>
+      </div>
+    </div>
+  </div>
+</header>
