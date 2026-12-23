@@ -9,7 +9,7 @@ Traditional dotfiles are often a collection of scattered shell scripts and manua
 - **Inconsistent Environments**: Your setup on your work machine drifts from your personal machine.
 - **Tedious Manual Setup**: Setting up a new machine takes hours of manual `brew install`, `git clone`, and `cp` commands.
 - **Shell-Only Tools**: Tools installed via shell scripts are often not available to GUI applications like VS Code or Raycast.
-- **No registry**: Most tool managers depend on external registries. While most popular tools are in those registries, majority of other tools are not.
+- **No registry**: Most tool managers depend on external registries. While most popular tools are in those registries, the majority of other tools are not.
 - **Fragile Scripts**: Shell scripts break easily and are hard to maintain and test.
 
 This project replaces that fragile, manual system with a declarative, programmatic, and automated solution.
@@ -68,7 +68,7 @@ export default defineTool((install, ctx) =>
 - **Powerful Shell Integration**: Centrally manage aliases, environment variables, shell functions, and completions for Zsh, Bash, and PowerShell.
 - **1Password-Backed Shell Secrets**: Declare secret environment variables with `secret("1password", "op://...")` in `shell.env()`—cached locally with AES-256-GCM encryption and an OS keyring key so plaintext secrets never touch disk.
 - **Global Tool Access**: Automatically generates executable shims, making every tool available system-wide to all applications, not just your interactive shell.
-- **Lightweight Usage Tracking**: Shim executions can be appended to a local usage log and compacted into SQLite for usage insights with near-zero user-visible overhead (100% local).
+- **Lightweight Usage Tracking**: Each shim records when it was last run, so you can spot tools you no longer use. The record stays on your machine.
 - **Atomic, Versioned Installs**: Each installation is timestamped, and updates are atomic. Rollbacks are as simple as changing a symlink.
 - **Cross-Platform by Design**: Define platform-specific configurations for macOS, Linux, and Windows within the same file.
 
@@ -76,7 +76,7 @@ export default defineTool((install, ctx) =>
 
 1. **Define**: You describe a tool's installation, configuration files, managed blocks, and shell settings in a `.tool.ts` file.
 2. **Generate**: You run `dotfiles generate`. This creates lightweight executable **shims** for all your defined tools, reconciles declared files and managed blocks, and generates shell files to source.
-3. **Run & Auto-Install**: The first time you execute a tool's command (e.g., `rg --version`), the shim intercepts the call, triggers the generator to download and install the tool, and then seamlessly executes your command. All subsequent calls are instantaneous. Each execution can also be appended to a local usage log, which the dashboard compacts into SQLite on startup.
+3. **Run & Auto-Install**: The first time you execute a tool's command (e.g., `rg --version`), the shim intercepts the call, triggers the generator to download and install the tool, and then seamlessly executes your command. All subsequent calls are instantaneous. Each run also updates a local last-used time, which the dashboard shows.
 4. **Source**: Your shell profile sources the generated init files, and all your tools, aliases, and functions become available everywhere.
 
 ## Quick Start
