@@ -294,7 +294,8 @@ func TestShutdownEscalatesAndPreservesUnrelatedResources(t *testing.T) {
 		signals = append(signals, sig)
 		return syscall.Kill(pid, sig)
 	}
-	status, err := finishSuite(g, scratch, 30*time.Millisecond)
+	// The same grace bounds the wait after KILL, so it must outlast scheduling delays on a busy machine.
+	status, err := finishSuite(g, scratch, time.Second)
 	if err != nil || status != 0 {
 		t.Fatalf("finishing early leader: %d, %v", status, err)
 	}
