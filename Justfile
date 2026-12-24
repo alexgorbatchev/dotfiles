@@ -103,8 +103,19 @@ compile:
 build: compile
 
 # Run dashboard server against fixture project
-dashboard:
-    DOTFILES_REPO_ROOT="$PWD" go run ./cmd/dotfiles --config test-project/dotfiles.config.ts dashboard
+dashboard *args:
+    DOTFILES_REPO_ROOT="$PWD" go run ./cmd/dotfiles --config test-project/dotfiles.config.ts dashboard {{ args }}
+
+# Photograph the dashboard for its visual glossary: all entries, or only the given codes
+glossary *args: prepare
+    go build -o /dev/null ./cmd/dotfiles
+    node glossary/refresh.mjs {{ args }}
+
+# Check that glossary entries, captures, source paths and media agree. Kept out of
+# `check` because it needs ffprobe, which the release workflow's runner does not
+# install. CI runs it as its own step.
+glossary-check:
+    node glossary/refresh.mjs --offline
 
 # Compile and deploy local development build into a target dotfiles directory for offline testing
 dev-bootstrap target="~/.dotfiles":

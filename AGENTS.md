@@ -22,12 +22,15 @@ Monorepo for `@alexgorbatchev/dotfiles`. Go implementation (`pkg/`, `cmd/dotfile
 - Build / compile binaries: `just compile` (or `bun compile`)
 - CLI against fixture project: `go run ./cmd/dotfiles --config test-project/dotfiles.config.ts state generate`
 - Dashboard server against fixture: `just dashboard` (or `go run ./cmd/dotfiles --config test-project/dotfiles.config.ts dashboard`)
+- Refresh the visual glossary's pictures: `just glossary` (all entries), or `just glossary T05 A04` for the given codes (needs `ffmpeg`, network access and Playwright's Chromium: `bunx playwright-core install chromium-headless-shell`)
+- Check that the glossary agrees with its media and that no pictured code changed since: `just glossary-check` (needs `ffprobe`; not part of `just check`, CI runs it as its own step)
 - Deploy local dev build into dotfiles directory: `just dev-bootstrap` (or `just dev-bootstrap /path/to/target`)
 
 ## Workspace map
 
 - CLI entrypoint: `cmd/dotfiles/` -> `cmd/dotfiles/AGENTS.md`
 - Dashboard workspace: `packages/dashboard/` -> `packages/dashboard/AGENTS.md`
+- Visual glossary of the dashboard: `glossary/` (entries in `site/entries.js`, captures in `captures.mjs`, made-up API answers in `demo.mjs`); `devhost start` serves its page
 - Go arch package: `pkg/arch/` -> `pkg/arch/AGENTS.md`
 - Go archive package: `pkg/archive/` -> `pkg/archive/AGENTS.md`
 - Go backup package: `pkg/backup/` -> `pkg/backup/AGENTS.md`
@@ -100,6 +103,7 @@ Monorepo for `@alexgorbatchev/dotfiles`. Go implementation (`pkg/`, `cmd/dotfile
 - Implement Go code in `pkg/` organized by responsibility (domain-oriented, e.g. `pkg/config/`, `pkg/installer/`, `pkg/logger/`).
 - Accept interfaces, return concrete structs in Go functions. Wrap errors with context using `%w` (`fmt.Errorf("action: %w", err)`).
 - Write platform-independent tests: never branch on `runtime.GOOS` to select a different expected value. Assert on identity and intent (that a specific tool config is present) rather than on aggregate counts that platform-specific behavior can change, and inject the target OS as a parameter (as `scaffold.Options.TargetOS` does) when the subject genuinely is platform-specific behavior.
+- Codes such as `T05` refer to entries in `glossary/site/entries.js`; `glossary/captures.mjs` names their source. In the same commit as an interface change, run `just glossary CODE...` for the changed parts, look at the new pictures and correct the text. Give a new part an entry and a capture. For a removed part, delete its entry, capture and media, and add its code to `retired`. Never renumber or reuse a code. Pictures show only the made-up data of `glossary/demo.mjs`.
 - Copy `defineConfig` patterns from `test-project/dotfiles.config.ts`.
 - Copy `.tool.ts` patterns from `test-project/tools/github-release--bat.tool.ts`.
 - Keep root `README.md` brief; point detailed documentation to the website or skills.

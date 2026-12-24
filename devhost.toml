@@ -1,0 +1,10 @@
+name = "dotfiles"
+
+# The visual glossary of the dashboard. Its pictures and text are committed, so no build is needed.
+[services.glossary]
+serve = "glossary/site"
+host = "dotfiles-glossary"
+primary = true
+
+[devtools]
+idleTimeout = "0s"

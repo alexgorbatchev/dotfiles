@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" />
+    <link rel="icon" href="data:," />
+    <title>Interface Glossary</title>
+    <script src="theme.js"></script>
+    <link rel="stylesheet" href="theme.css" />
+    <link rel="stylesheet" href="glossary.css" />
+    <script type="module" src="glossary.js"></script>
+  </head>
+  <body>
+    <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="arrow" viewBox="0 0 24 24"><path d="M21 12H3m7-7-7 7 7 7" /></symbol>
+      <symbol id="forward" viewBox="0 0 24 24"><path d="M3 12h18m-7-7 7 7-7 7" /></symbol>
+      <symbol id="cross" viewBox="0 0 24 24"><path d="m5 5 14 14m0-14L5 19" /></symbol>
+      <symbol id="expand" viewBox="0 0 24 24"><path d="M14 4h6v6m-16 4v6h6M20 4l-7 7m-9 9 7-7" /></symbol>
+      <symbol id="contrast" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" />
+      </symbol>
+      <symbol id="play" viewBox="0 0 24 24"><path d="M6 4v16l14-8z" fill="currentColor" stroke="none" /></symbol>
+      <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4" /></symbol>
+      <symbol id="magnify" viewBox="0 0 24 24">
+        <circle cx="10" cy="10" r="7" />
+        <path d="m15.5 15.5 5.5 5.5" />
+      </symbol>
+      <symbol id="copy" viewBox="0 0 24 24">
+        <rect x="8" y="8" width="12" height="12" rx="2" />
+        <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" />
+      </symbol>
+      <symbol id="tick" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6" /></symbol>
+    </svg>
+    <header id="top">
+      <div class="topline">
+        <a id="app"
+          ><svg aria-hidden="true"><use href="#arrow" /></svg><span></span
+        ></a>
+        <div class="options">
+          <label class="theme" title="Theme">
+            <svg aria-hidden="true"><use href="#contrast" /></svg>
+            <select id="theme" aria-label="Theme" autocomplete="off">
+              <option value="system">System</option>
+              <option value="light">Light</option>
+              <option value="dark">Dark</option>
+            </select>
+          </label>
+        </div>
+      </div>
+      <div class="intro">
+        <h1></h1>
+        <p id="intro"></p>
+      </div>
+    </header>
+    <main>
+      <div class="toolbar">
+        <div id="groups" role="group" aria-label="Filter by group"></div>
+        <select id="group" aria-label="Filter by group" autocomplete="off"></select>
+        <button id="motion" hidden>
+          <svg aria-hidden="true"><use href="#pause" /></svg>
+        </button>
+        <label class="search">
+          <svg aria-hidden="true"><use href="#magnify" /></svg>
+          <input
+            id="search"
+            aria-label="Search entries"
+            placeholder="Search"
+            type="search"
+            autocomplete="off"
+            spellcheck="false"
+          />
+        </label>
+      </div>
+      <p id="results" role="status"></p>
+      <div id="screens" hidden></div>
+      <div id="entries"></div>
+      <button id="clear" hidden>Show all entries</button>
+      <p id="unserved" hidden>Browsers don't run this page from a file. Open it through the project's web server.</p>
+      <noscript>Enable JavaScript to browse the glossary.</noscript>
+    </main>
+    <template id="card">
+      <article>
+        <div class="example">
+          <button class="open"><img loading="lazy" decoding="async" /></button>
+          <button class="toggle" hidden>
+            <video muted playsinline loop preload="none" aria-hidden="true"></video>
+            <span class="playback"
+              ><svg aria-hidden="true"><use href="#play" /></svg
+            ></span>
+          </button>
+          <button class="zoom">
+            <svg aria-hidden="true"><use href="#expand" /></svg>
+          </button>
+        </div>
+        <div class="reference">
+          <a class="code"><strong></strong><span></span></a>
+          <button class="copy">
+            <svg aria-hidden="true"><use href="#copy" /></svg><span>Copy</span>
+          </button>
+        </div>
+        <input class="manual" aria-label="Select and copy this reference" readonly hidden />
+        <h2></h2>
+        <p></p>
+        <p class="note" hidden></p>
+        <dl></dl>
+        <p class="shown" hidden></p>
+      </article>
+    </template>
+    <template id="screen">
+      <section class="screen">
+        <h2></h2>
+        <div class="scroll">
+          <div class="map"><img loading="lazy" decoding="async" /></div>
+        </div>
+        <ul class="parts"></ul>
+      </section>
+    </template>
+    <dialog id="viewer" aria-labelledby="viewed">
+      <div>
+        <h2 id="viewed"><strong></strong><span></span></h2>
+        <button id="previous" aria-label="Previous entry">
+          <svg aria-hidden="true"><use href="#arrow" /></svg>
+        </button>
+        <button id="next" aria-label="Next entry">
+          <svg aria-hidden="true"><use href="#forward" /></svg>
+        </button>
+        <button id="close" aria-label="Close">
+          <svg aria-hidden="true"><use href="#cross" /></svg>
+        </button>
+      </div>
+      <figure></figure>
+    </dialog>
+    <footer><a href="#top">Back to top ↑</a></footer>
+    <div id="notice" role="status" class="sr-only"></div>
+  </body>
+</html>

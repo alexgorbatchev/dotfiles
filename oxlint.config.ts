@@ -1,7 +1,27 @@
 import createOxlintConfig from "@alexgorbatchev/typescript-ai-policy/oxlint-config";
 
 export default createOxlintConfig(() => ({
-  ignorePatterns: ["**/.dist/**", "**/.generated/**", "**/.tmp/**", "**/node_modules/**", "**/tmp/**"],
+  ignorePatterns: [
+    "**/.dist/**",
+    "**/.generated/**",
+    "**/.tmp/**",
+    "**/node_modules/**",
+    "**/tmp/**",
+    // Files of the glossary tool, listed in glossary/tool.json. An update stops at edited ones.
+    "glossary/changes.mjs",
+    "glossary/media.mjs",
+    "glossary/record.mjs",
+    "glossary/refresh.mjs",
+    "glossary/site/glossary.css",
+    "glossary/site/glossary.js",
+    "glossary/site/index.html",
+    "glossary/site/labels.js",
+    "glossary/site/previews.js",
+    "glossary/site/search.js",
+    "glossary/site/theme.js",
+    "glossary/site/viewer.js",
+    "glossary/sources.mjs",
+  ],
   plugins: ["import"],
   rules: {
     "no-console": "error",

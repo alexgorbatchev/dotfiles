@@ -1,0 +1,177 @@
+{
+  "A01": {
+    "packages/dashboard/src/client/components/ToolActionButtons.tsx#flex min-w-0 flex-wrap items-center": "3fb542cf2f76"
+  },
+  "A02": {
+    "packages/dashboard/src/client/components/ToolActionButtons.tsx#<p key={reason}": "05aa5d3e3b71"
+  },
+  "A03": {
+    "packages/dashboard/src/client/components/ToolActionButtons.tsx#{isInstalled && capabilities.reinstall.enabled && (": "e9da1b2c4420"
+  },
+  "A04": {
+    "packages/dashboard/src/client/components/OperationStatus.tsx#{pending && (": "eb60605243d3"
+  },
+  "A05": {
+    "packages/dashboard/src/client/components/OperationStatus.tsx#{results.length > 0 && (": "3dcab52e047a",
+    "packages/dashboard/src/client/components/ToolActionBanner.tsx": "923a95537ea9"
+  },
+  "A06": {
+    "packages/dashboard/src/client/components/ToolActionBanner.tsx": "923a95537ea9"
+  },
+  "A07": {
+    "packages/dashboard/src/client/components/ToolActionBanner.tsx#{command && (": "56f458b63842",
+    "packages/dashboard/src/client/utils/formatError.ts": "6c751698b412"
+  },
+  "D01": {
+    "packages/dashboard/src/client/templates/ToolDetail.tsx#flex flex-col items-start justify-between gap-3 md:flex-row": "60f2f5ae0832"
+  },
+  "D02": {
+    "packages/dashboard/src/client/components/StatusBadge.tsx": "53fc23dbc9d2"
+  },
+  "D03": {
+    "packages/dashboard/src/client/templates/ToolDetail.tsx#<nav aria-label=\"Tool sections\"": "47280d350392"
+  },
+  "D04": {
+    "packages/dashboard/src/client/templates/ToolDetail.tsx#grid min-w-0 gap-3 rounded-lg border bg-card": "c1f8beeee411"
+  },
+  "D05": {
+    "packages/dashboard/src/client/components/InstallMethodBadge.tsx": "f21fe6f7a839"
+  },
+  "D06": {
+    "packages/dashboard/src/client/templates/ToolDetail.tsx#{tool.config.dependencies && tool.config": "70a2756b557d",
+    "packages/dashboard/src/client/templates/ToolDetail.tsx#{dependentTools.length > 0 && (": "afec9979836a"
+  },
+  "D07": {
+    "packages/dashboard/src/client/templates/ToolDetail.tsx#<details>": "593f078f6cc4"
+  },
+  "D08": {
+    "packages/dashboard/src/client/components/ToolDriftCard.tsx#export function ToolDriftCard(": "bbbfbfe5c87a"
+  },
+  "D09": {
+    "packages/dashboard/src/client/utils/driftPresentation.ts": "59df0ad0e614"
+  },
+  "D10": {
+    "packages/dashboard/src/client/components/ToolDriftCard.tsx#{item.diff && (": "e0b16c777fe1"
+  },
+  "D11": {
+    "packages/dashboard/src/client/components/ToolDriftCard.tsx#{(item.currentContent !== undefined ||": "4c0993abbeff"
+  },
+  "D12": {
+    "packages/dashboard/src/client/components/FileTree.tsx": "fb5471070c1f",
+    "packages/dashboard/src/client/components/ui/Tree.tsx": "5f288bdbb465"
+  },
+  "D13": {
+    "packages/dashboard/src/client/components/ToolHistory.tsx": "137eeed04ad7"
+  },
+  "D14": {
+    "packages/dashboard/src/client/components/ToolSourceCard.tsx": "6e37b5174029"
+  },
+  "D15": {
+    "packages/dashboard/src/client/components/ReadmeCard.tsx": "5da8badcbb7c"
+  },
+  "D16": {
+    "packages/dashboard/src/client/templates/ToolDetail.tsx#if (!tool) {": "0b25faed55c3"
+  },
+  "D17": {
+    "packages/dashboard/src/client/templates/ToolDetail.tsx#{changedArtifacts > 0 && (": "6c97e3c2e7f4"
+  },
+  "H01": {
+    "packages/dashboard/src/client/templates/Health.tsx#<header": "8e07e7633e1b"
+  },
+  "H02": {
+    "packages/dashboard/src/client/templates/Health.tsx#function HealthCheckCard(": "87f519979c93"
+  },
+  "H03": {
+    "packages/dashboard/src/client/templates/Health.tsx#{check.findings.map((finding) => {": "2044ad6052f5",
+    "packages/dashboard/src/client/utils/health.ts": "73308be33d2b"
+  },
+  "H04": {
+    "packages/dashboard/src/client/templates/Health.tsx#{(check.details?.length || 0) > 0 && (": "701f4a1f1c5f"
+  },
+  "H05": {
+    "packages/dashboard/src/client/templates/Health.tsx#{passing.length > 0 && (": "cb5525f6f0c4"
+  },
+  "H06": {
+    "packages/dashboard/src/client/components/ToolHealth.tsx": "a5f70e25325d"
+  },
+  "H07": {
+    "packages/dashboard/src/client/templates/Settings.tsx": "8c49bf8b29c6"
+  },
+  "M01": {
+    "packages/dashboard/src/client/components/CopyButton.tsx": "931be5bd15ae"
+  },
+  "M02": {
+    "packages/dashboard/src/client/components/RequestStateNotice.tsx": "fe4e08eb955e"
+  },
+  "M03": {
+    "packages/dashboard/src/client/components/RequestStateNotice.tsx": "fe4e08eb955e"
+  },
+  "M04": {
+    "packages/dashboard/src/client/components/RequestStateNotice.tsx": "fe4e08eb955e"
+  },
+  "M05": {
+    "packages/dashboard/src/client/templates/NotFound.tsx": "1fe92a32df4e"
+  },
+  "N01": {
+    "packages/dashboard/src/client/components/Nav.tsx#export function Nav(": "310a805477b1"
+  },
+  "N02": {
+    "packages/dashboard/src/client/components/Nav.tsx#{links.map((link) => {": "d9c19b2ee41a"
+  },
+  "N03": {
+    "packages/dashboard/src/client/components/Nav.tsx#{formattedVersion && (": "f342e2ab8488"
+  },
+  "N04": {
+    "packages/dashboard/src/client/components/Nav.tsx#<details class=\"w-full": "6fadc79a6b13"
+  },
+  "N05": {
+    "packages/dashboard/src/client/components/CommandPalette.tsx#<dialog": "077f6e00694c"
+  },
+  "N06": {
+    "packages/dashboard/src/client/components/CommandPalette.tsx#{!loading && !error && tools !== null && searchTerm": "9f8c850b5048"
+  },
+  "T01": {
+    "packages/dashboard/src/client/templates/Tools.tsx#<section id=\"overview\"": "5e2432afbd3c"
+  },
+  "T02": {
+    "packages/dashboard/src/client/components/ToolsTreeView.tsx#grid min-w-0 grid-cols-2": "838c1b30171c",
+    "packages/dashboard/src/client/components/ToolsTreeView.tsx#<label class=\"col-span-2": "42613022bc04",
+    "packages/dashboard/src/client/components/ToolsTreeView.tsx#{methods.map((method) => (": "b825d9794a63",
+    "packages/dashboard/src/client/components/ToolsTreeView.tsx#{roots.map((root) => (": "13a990014741",
+    "packages/dashboard/src/client/components/ToolsTreeView.tsx#<option value=\"last-used\">": "ec30cea74ee2"
+  },
+  "T03": {
+    "packages/dashboard/src/client/components/ToolsTreeView.tsx#flex min-h-8 flex-wrap": "aeff5491b537"
+  },
+  "T04": {
+    "packages/dashboard/src/client/components/ToolsTreeView.tsx#Health checked: {": "6c8821e50236",
+    "packages/dashboard/src/client/components/ToolsTreeView.tsx#{findingCount === 1": "33ff5a924ea2"
+  },
+  "T05": {
+    "packages/dashboard/src/client/components/ToolsTreeView.tsx#{rows.map(({ tool, binaries, sources }) => {": "a0d29aba1b4c"
+  },
+  "T06": {
+    "packages/dashboard/src/client/components/ToolsTreeView.tsx#{sources.map((source) => (": "d5c838f652f0"
+  },
+  "T07": {
+    "packages/dashboard/src/client/components/ToolsTreeView.tsx#{query.sort === \"last-used\" && (": "33f6bfb66d0d"
+  },
+  "T08": {
+    "packages/dashboard/src/client/components/ToolsTreeView.tsx#No tools match these filters": "814e8b1f551d"
+  },
+  "T09": {
+    "packages/dashboard/src/client/templates/Tools.tsx#<details id=\"activity\"": "85e0f28052c0"
+  },
+  "T10": {
+    "packages/dashboard/src/client/components/RecentTools.tsx": "cf667642f5bd"
+  },
+  "T11": {
+    "packages/dashboard/src/client/templates/Tools.tsx#function UsageListCard(": "7d77acfbe32d"
+  },
+  "T12": {
+    "packages/dashboard/src/client/components/FirstToolSetup.tsx": "ec4491dbb613"
+  },
+  "shared": {
+    "packages/dashboard/src/client/styles/globals.css": "b2eed929f811"
+  }
+}

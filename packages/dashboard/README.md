@@ -6,16 +6,20 @@ Web-based visualization dashboard for the dotfiles-tool-installer system.
 
 - **Tools Catalog & Files View**: Browse, search, filter, install, update, and inspect all managed tools and their file trees
 - **Drift & 3-Way Difference Inspection**: Inspect synchronization state and visual diffs across declared templates, symlinks, and managed blocks
-- **Usage Insights**: See most-used tools, most recently used tools, and per-tool usage breakdowns tracked from shims
+- **Usage Insights**: See most recently used tools and when each binary last ran, as observed by shims
 - **Health Checks**: System validation with pass, warn, and fail status display
 - **Configuration & Settings**: View project paths and directory configuration
+
+## Interface Glossary
+
+`glossary/` at the repository root names and pictures the parts of this interface. Run `devhost start` to open it, and `just glossary` to refresh its pictures.
 
 ## Technology Stack
 
 - **Backend**: Go HTTP Server (with embedded Preact client assets)
 - **Frontend**: Preact + Preact-ISO (URL-driven routing)
-- **Styling**: Tailwind CSS (via CDN for simplicity)
-- **Font**: Maple Mono Normal NF (monospace throughout)
+- **Styling**: Tailwind CSS, compiled into the client bundle
+- **Font**: the system sans-serif font, with Maple Mono Normal NF for code
 
 ## Usage
 
@@ -36,14 +40,13 @@ dotfiles --config=./my-config.ts dashboard
 
 ### Tools (`/`)
 
-Unified tools, activity, and configuration files view with:
+The tool inventory, with:
 
-- Stats row (total tools, installed tools, files tracked, binary size)
-- Activity row with three cards:
-  - Recently Added
-  - Most Recently Used (top 10)
-  - Most Used (top 10)
-- Tool files tree view grouped by configured tool configuration root directories
+- Totals: tools, installed tools, tracked files, binary size
+- Filters by name or binary, installation state, method and configuration root, and a sort order
+- One row per tool with its state, last use, health, source file and actions
+- A collapsed Activity section: Recently Added and Most Recently Used (top 10)
+- First-tool setup instructions when no tool is configured
 
 ### Tool Detail (`/tools/:name`)
 
@@ -52,7 +55,7 @@ Detailed view for a single tool:
 - Overview panel: install method, version, install date, binary size, source link, dependencies
 - Drift & Declarations panel (`ToolDriftCard`): 3-way synchronization state and visual unified diffs for declared templates, symlinks, copies, and managed comment blocks
 - Source panel (`ToolSourceCard`): syntax-highlighted `.tool.ts` configuration source viewer
-- Usage panel (shown when usage exists): total executions, per-binary counts, and last-used timestamp
+- Usage panel: last-used time of each managed binary
 - Files panel: files tracked for this tool
 - History panel: file operation timeline
 - README panel (`ReadmeCard`): rendered markdown README documentation
