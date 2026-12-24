@@ -10,6 +10,11 @@ import { cleanupDir } from "./helpers";
 
 const SCRATCH = process.env.TMPDIR ?? path.resolve(import.meta.dir, "../../../.tmp");
 const OUTPUTS = [".astro/developer.txt", "dist/index.html", "src/content/docs/developer.md", "public/install.sh"];
+/** Workspaces the check left behind. Other processes may use the same directory. */
+function listLeftovers(): string[] {
+  return fs.readdirSync(SCRATCH).filter((name) => name.startsWith("docs-check-"));
+}
+
 let root: string;
 let docsDir: string;
 
@@ -26,17 +31,17 @@ afterEach(() => cleanupDir(root));
 
 describe("docs typechecking", () => {
   test("checks valid sources without replacing generated output", async () => {
-    const before = fs.readdirSync(SCRATCH).sort();
+    const before = listLeftovers();
     await typecheckDocs(docsDir);
     for (const file of OUTPUTS) {
       expect(await Bun.file(path.join(docsDir, file)).text()).toBe(`developer output: ${file}`);
     }
-    expect(fs.readdirSync(SCRATCH).sort()).toEqual(before);
+    expect(listLeftovers()).toEqual(before);
   }, 30_000);
 
   test("reports invalid sources and cleans up without replacing generated output", async () => {
     await Bun.write(path.join(docsDir, "invalid.ts"), 'export const value: number = "wrong type";');
-    const before = fs.readdirSync(SCRATCH).sort();
+    const before = listLeftovers();
     let diagnostic = "";
     try {
       await typecheckDocs(docsDir);
@@ -49,6 +54,6 @@ describe("docs typechecking", () => {
     for (const file of OUTPUTS) {
       expect(await Bun.file(path.join(docsDir, file)).text()).toBe(`developer output: ${file}`);
     }
-    expect(fs.readdirSync(SCRATCH).sort()).toEqual(before);
+    expect(listLeftovers()).toEqual(before);
   }, 30_000);
 });
