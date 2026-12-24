@@ -143,6 +143,19 @@
     display: inline;
   }
 
+  /* Tailwind's reset removes list markers, and the GitHub stylesheet relies on the browser's. */
+  ul {
+    list-style-type: disc;
+  }
+
+  ol {
+    list-style-type: decimal;
+  }
+
+  li:has(> input[type="checkbox"]) {
+    list-style-type: none;
+  }
+
   img {
     display: inline;
     line-height: 24px;

@@ -92,11 +92,15 @@ export function ToolDriftCard({ driftItems = [] }: IToolDriftCardProps): JSX.Ele
           {driftItems.length === 0 ? (
             <p class="text-sm text-muted-foreground">No files or managed blocks declared for this tool.</p>
           ) : changed.length === 0 ? (
-            <p class="text-sm">All {driftItems.length} declared artifact(s) match the current disk state.</p>
+            <p class="text-sm">
+              {driftItems.length === 1
+                ? "The declared artifact matches the current disk state."
+                : `All ${driftItems.length} declared artifacts match the current disk state.`}
+            </p>
           ) : (
             <p class="text-sm">
-              {changed.length} of {driftItems.length} declared artifact(s) differ from the desired state. Inspect the
-              findings before generating changes.
+              {changed.length} of {driftItems.length} declared artifacts {changed.length === 1 ? "differs" : "differ"}{" "}
+              from the desired state. Inspect the findings before generating changes.
             </p>
           )}
           {changed.length > 0 && (

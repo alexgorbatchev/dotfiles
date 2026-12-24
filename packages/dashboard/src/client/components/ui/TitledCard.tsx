@@ -23,7 +23,7 @@ export function TitledCard({
     <Card class={className}>
       <CardHeader class="pb-2">
         <div class="flex flex-wrap items-start justify-between gap-2 min-w-0">
-          <CardTitle class="flex min-w-0 items-start gap-2 text-lg font-semibold break-all [&>svg]:shrink-0">
+          <CardTitle class="flex min-w-0 items-start gap-2 text-lg font-semibold break-all [&>svg]:mt-1.5 [&>svg]:shrink-0">
             {icon}
             {title}
           </CardTitle>

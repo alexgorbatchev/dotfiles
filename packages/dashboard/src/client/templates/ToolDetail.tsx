@@ -206,12 +206,12 @@ export function ToolDetail({ params }: ToolDetailProps): JSX.Element {
             onClick={(event) => followSection(event, "drift")}
             class="inline-flex min-h-11 items-center rounded text-sm font-medium text-primary underline underline-offset-2 sm:min-h-6"
           >
-            Review {changedArtifacts} changed declaration(s)
+            Review {changedArtifacts} changed {changedArtifacts === 1 ? "declaration" : "declarations"}
           </a>
         )}
         <h2 class="sr-only">Overview</h2>
         <div class="grid min-w-0 gap-3 rounded-lg border bg-card p-3 grid-cols-2 lg:grid-cols-3">
-          <div class="flex min-w-0 flex-col gap-1">
+          <div class="flex min-w-0 flex-col items-start gap-1">
             <span class="text-sm text-muted-foreground">Method</span>
             <InstallMethodBadge method={tool.config.installationMethod} ghCli={tool.config.installParams?.ghCli} />
           </div>
@@ -249,7 +249,7 @@ export function ToolDetail({ params }: ToolDetailProps): JSX.Element {
           </div>
           {tool.binaryDiskSize > 0 && (
             <div class="flex min-w-0 flex-col gap-1">
-              <span class="text-sm text-muted-foreground">Binary Size</span>
+              <span class="text-sm text-muted-foreground">Binary size</span>
               <span class="min-w-0 break-words [overflow-wrap:anywhere] font-medium">
                 {formatBytes(tool.binaryDiskSize)}
               </span>

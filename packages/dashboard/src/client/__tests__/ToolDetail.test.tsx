@@ -413,10 +413,8 @@ describe("ToolDetail task layout", () => {
     expect(screen.getByText("Installed version").parentElement?.textContent).toBe("Installed version1");
     expect(screen.getByText("Configured version").parentElement?.textContent).toBe("Configured versionlatest");
     expect(
-      new URL(
-        screen.getByRole("link", { name: "Review 1 changed declaration(s)" }).getAttribute("href") ?? "",
-        base.href,
-      ).href,
+      new URL(screen.getByRole("link", { name: "Review 1 changed declaration" }).getAttribute("href") ?? "", base.href)
+        .href,
     ).toBe(`${detailURL}#drift`);
     for (const link of screen.getByRole("navigation", { name: "Tool sections" }).querySelectorAll("a")) {
       expect(new URL(link.getAttribute("href") ?? "", base.href).href).toBe(
@@ -433,7 +431,7 @@ describe("ToolDetail task layout", () => {
     expect(await screen.findByRole("button", { name: "Copy source path" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("link", { name: "README", exact: true }));
     expect(container.querySelector("#readme")?.hasAttribute("open")).toBe(true);
-    fireEvent.click(screen.getByRole("link", { name: "Review 1 changed declaration(s)" }));
+    fireEvent.click(screen.getByRole("link", { name: "Review 1 changed declaration" }));
     expect(screen.getByRole("link", { name: "Drift", exact: true })).toHaveAttribute("aria-current", "location");
     const folder = screen.getByRole("button", { name: "config", exact: true });
     fireEvent.click(folder);

@@ -21,7 +21,15 @@ describe("ToolDriftCard", () => {
     expect(screen.getByRole("heading", { name: "/home/test/.zshrc" })).toBeInTheDocument();
     expect(screen.getByText("Managed block: shell-init")).toBeInTheDocument();
     expect(screen.getAllByText("In sync")).toHaveLength(2);
-    expect(screen.getByText("All 2 declared artifact(s) match the current disk state.")).toBeInTheDocument();
+    expect(screen.getByText("All 2 declared artifacts match the current disk state.")).toBeInTheDocument();
+  });
+
+  test("words the summary for a single declaration", () => {
+    const item: IDriftItem = { toolName: "shell", filePath: "/home/test/.zshrc", type: "symlink", state: "in-sync" };
+    const { rerender } = render(<ToolDriftCard driftItems={[item]} />);
+    expect(screen.getByText("The declared artifact matches the current disk state.")).toBeInTheDocument();
+    rerender(<ToolDriftCard driftItems={[item, { ...item, filePath: "/home/test/.profile", state: "missing" }]} />);
+    expect(screen.getByText(/^1 of 2 declared artifacts differs from the desired state\./)).toBeInTheDocument();
   });
 
   test.each([
@@ -104,7 +112,7 @@ describe("ToolDriftCard", () => {
     expect(screen.queryByLabelText("Desired content for /config/old")).toBeNull();
     expect(
       screen.getByText(
-        "4 of 4 declared artifact(s) differ from the desired state. Inspect the findings before generating changes.",
+        "4 of 4 declared artifacts differ from the desired state. Inspect the findings before generating changes.",
       ),
     ).toBeInTheDocument();
     expect(screen.getByText("For read-only CLI inspection, run", { exact: false }).textContent).toBe(
