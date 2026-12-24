@@ -188,6 +188,7 @@ export const DOCS_SECTIONS: IDocsSection[] = [
   },
 ];
 
-export const REST_WORD = "docs";
+/** What the board of the documentation front page spells until a link is pointed at. */
+export const REST_WORD = "dotfiles";
 
 export const DOCS_PAGES: IDocsPage[] = DOCS_SECTIONS.flatMap((section) => section.pages);

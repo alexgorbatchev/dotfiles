@@ -514,6 +514,8 @@ main {
 }
 
 .docs-band.is-front .docs-board {
+  /* Fine enough for "dotfiles" to be read on a phone. */
+  --min-pitch: 4;
   width: calc(100% + 2 * var(--gutter));
   height: clamp(150px, 26vh, 260px);
   margin: 28px calc(var(--gutter) * -1) calc(-1 * clamp(28px, 3vw, 44px));

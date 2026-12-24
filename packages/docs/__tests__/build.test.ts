@@ -82,6 +82,10 @@ describe("site build", () => {
     expect(await findBrokenInternalLinks(distDir, "/dotfiles/", ".docs-index a")).toEqual([]);
   });
 
+  test("spells the name of the project on the documentation front page", async () => {
+    expect(await readPage("docs")).toContain('data-word="dotfiles"');
+  });
+
   test("offers the list of pages at an address that does not exist", async () => {
     const page = await Bun.file(path.join(distDir, "404.html")).text();
 
