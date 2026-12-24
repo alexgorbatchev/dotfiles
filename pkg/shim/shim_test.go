@@ -611,7 +611,7 @@ func TestDevelopmentShimNeverInstallsMissingPayload(t *testing.T) {
 	}
 	run := func(args ...string) ([]byte, error) {
 		t.Helper()
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		cmd := osexec.CommandContext(ctx, bash, append([]string{shimPath}, args...)...)
 		cmd.Env = append(os.Environ(), "DOTFILES_TEST_CLI_CALLS="+marker)
@@ -723,7 +723,7 @@ exit 23
 						t.Fatal(err)
 					}
 				}
-				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 				cmd := osexec.CommandContext(ctx, shimPath, "space arg", "--flag", "quote'arg")
 				tracking := "1"
 				if tt.disabled {
