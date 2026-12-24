@@ -1,5 +1,5 @@
-import { DiscBoard } from "./DiscBoard";
-import { findElement } from "./findElement";
+import { DiscBoard } from "../discs/DiscBoard";
+import { findElement } from "../lib/findElement";
 import { mountComposer } from "./mountComposer";
 import { mountConsole } from "./mountConsole";
 import { mountCopy } from "./mountCopy";

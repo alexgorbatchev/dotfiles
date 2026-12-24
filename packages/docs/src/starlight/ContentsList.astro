@@ -1,0 +1,19 @@
+---
+import type { StarlightRouteData } from "@astrojs/starlight/route-data";
+
+interface Props {
+  items: NonNullable<StarlightRouteData["toc"]>["items"];
+}
+---
+
+<ul>
+  {
+    Astro.props.items.map(({ slug, text, children }) => (
+      <li>
+        {/* Every command starts with the same word, which hides the part that differs. */}
+        <a href={`#${slug}`}>{text.replace(/^dotfiles (?=\S)/, "")}</a>
+        {children.length > 0 && <Astro.self items={children} />}
+      </li>
+    ))
+  }
+</ul>

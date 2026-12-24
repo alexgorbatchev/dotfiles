@@ -1,0 +1,70 @@
+---
+import Search from "virtual:starlight/components/Search";
+import SiteTitle from "virtual:starlight/components/SiteTitle";
+import ThemeSelect from "virtual:starlight/components/ThemeSelect";
+
+const base = import.meta.env.BASE_URL;
+const LINKS = [
+  { label: "Docs", href: `${base}docs/` },
+  { label: "Tool Guide", href: `${base}make-tool/` },
+  { label: "CLI Reference", href: `${base}getting-started/cli-reference/` },
+  { label: "GitHub", href: "https://github.com/alexgorbatchev/dotfiles" },
+];
+const { hasSidebar } = Astro.locals.starlightRoute;
+// Every page here is one of the docs, so "Docs" is current unless a closer link is.
+const current = LINKS.find(({ href }) => href === Astro.url.pathname) ?? (hasSidebar ? LINKS[0] : undefined);
+---
+
+{/* Before the first paint, so a saved width does not shift the page. */}
+<script is:inline>
+  (() => {
+    const root = document.documentElement;
+    const width = Number(localStorage.getItem("dotfiles-docs-sidebar-width"));
+    if (width > 0) root.style.setProperty("--sl-sidebar-width", `${width}px`);
+    root.toggleAttribute("data-sidebar-hidden", localStorage.getItem("dotfiles-docs-sidebar-hidden") === "true");
+  })();
+</script>
+
+<div class="docs-header">
+  <button
+    class="docs-sidebar-toggle"
+    type="button"
+    aria-label="Page list"
+    aria-controls="starlight__sidebar"
+    title="Show or hide the page list"
+  >
+    <svg viewBox="0 0 18 18" aria-hidden="true"><path d="M2 3H16V15H2ZM7 3V15"></path></svg>
+  </button>
+  <SiteTitle />
+  <Search />
+  <div class="docs-header-links">
+    {LINKS.map((link) => (
+      <a href={link.href} class:list={{ "is-external": link.href.startsWith("https:") }} aria-current={link === current ? "true" : undefined}>
+        {link.label}
+      </a>
+    ))}
+    <ThemeSelect />
+  </div>
+</div>
+<canvas class="docs-progress" title="Sections of this page. Click to go to one." aria-hidden="true"></canvas>
+<div
+  class="docs-sidebar-edge"
+  role="separator"
+  tabindex="0"
+  aria-label="Width of the page list"
+  aria-orientation="vertical"
+  aria-controls="starlight__sidebar"
+>
+</div>
+
+<script>
+  import { mountProgress } from "../docs/mountProgress";
+  import { mountSidebar } from "../docs/mountSidebar";
+  import { findElement } from "../lib/findElement";
+
+  mountProgress(findElement(document, ".docs-progress", HTMLCanvasElement));
+  // The error page has no sidebar.
+  if (document.documentElement.hasAttribute("data-has-sidebar")) {
+    mountSidebar();
+  }
+</script>

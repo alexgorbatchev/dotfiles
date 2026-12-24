@@ -88,11 +88,3 @@ export interface IInstallMethod {
   use: string;
   example: string;
 }
-
-/** 0 is a dark disc, 1 a half-turned one (declared), 2 a bright one (installed). */
-export type DiscState = 0 | 1 | 2;
-
-export interface IGridSize {
-  columns: number;
-  rows: number;
-}

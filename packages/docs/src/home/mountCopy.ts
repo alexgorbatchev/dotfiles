@@ -1,4 +1,4 @@
-import { findElement } from "./findElement";
+import { findElement } from "../lib/findElement";
 
 const RESET_MS = 1_800;
 

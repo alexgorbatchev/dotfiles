@@ -1,6 +1,6 @@
 import { composeTool } from "./composeTool";
 import { COMPOSER_PARTS, COMPOSER_SOURCES } from "./constants";
-import { findElement } from "./findElement";
+import { findElement } from "../lib/findElement";
 import { tokenizeCode } from "./tokenizeCode";
 import type { ComposerPartId, IComposedLine } from "./types";
 

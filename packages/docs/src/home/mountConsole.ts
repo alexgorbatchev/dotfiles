@@ -1,5 +1,5 @@
-import { DiscBoard } from "./DiscBoard";
-import { findElement } from "./findElement";
+import { DiscBoard } from "../discs/DiscBoard";
+import { findElement } from "../lib/findElement";
 import { formatBytes } from "./formatBytes";
 import { planRun } from "./planRun";
 import type { IReleaseAsset, MachineId } from "./types";

@@ -6,6 +6,8 @@
 export interface IHastNode {
   type: string;
   tagName?: string;
+  /** Content of a text node. */
+  value?: string;
   properties?: Record<string, unknown>;
   children?: IHastNode[];
 }
@@ -20,9 +22,22 @@ export interface IRehypeMarkdownLinksOptions {
   base: string;
   /** Absolute path of the Starlight docs collection directory (`src/content/docs`). */
   contentDir: string;
+  /** Finds the title of a page from its path under the base, without slashes around it. */
+  titleOf: (slug: string) => string | undefined;
 }
+
+/** A rehype transformer that needs only the tree. */
+export type TreeTransformer = (tree: IHastNode) => void;
 
 export type MarkdownLinkTransformer = (tree: IHastNode, file: IMarkdownFile) => void;
 
-/** Receives the `properties` of every anchor element in a tree. */
-export type AnchorVisitor = (properties: Record<string, unknown>) => void;
+/** Receives every anchor element in a tree. */
+export type AnchorVisitor = (anchor: IHastNode) => void;
+
+/** A call in a code example, as columns of its line, and the page that documents it. */
+export interface IApiLink {
+  start: number;
+  end: number;
+  /** Path under the site base, with an anchor where the page covers more than this call. */
+  target: string;
+}

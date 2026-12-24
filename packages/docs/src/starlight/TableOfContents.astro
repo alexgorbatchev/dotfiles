@@ -1,0 +1,47 @@
+---
+import type { StarlightRouteData } from "@astrojs/starlight/route-data";
+
+import ContentsList from "./ContentsList.astro";
+
+/** Shorter contents are quicker to read than to filter. */
+const MIN_FILTERED = 16;
+
+type Items = NonNullable<StarlightRouteData["toc"]>["items"];
+
+function countItems(items: Items): number {
+  return items.reduce((count, { children }) => count + 1 + countItems(children), 0);
+}
+
+const items = Astro.locals.starlightRoute.toc?.items ?? [];
+---
+
+<nav class="docs-toc" aria-labelledby="docs-toc-title">
+  <h2 id="docs-toc-title">{Astro.locals.t("tableOfContents.onThisPage")}</h2>
+  {
+    countItems(items) >= MIN_FILTERED && (
+      <div data-filter>
+        <input
+          type="search"
+          aria-label="Filter the sections on this page"
+          placeholder="Filter sections"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <p data-empty hidden>No section matches.</p>
+      </div>
+    )
+  }
+  <ContentsList items={items} />
+</nav>
+
+<script>
+  import { mountToc } from "../docs/mountToc";
+  import { mountTocFilter } from "../docs/mountTocFilter";
+
+  document.querySelectorAll<HTMLElement>(".docs-toc").forEach((toc) => {
+    mountToc(toc);
+    if (toc.querySelector("[data-filter]") !== null) {
+      mountTocFilter(toc);
+    }
+  });
+</script>

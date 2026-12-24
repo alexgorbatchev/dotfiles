@@ -11,10 +11,21 @@ The documentation site is served at `https://alexgorbatchev.github.io/dotfiles/`
 The canonical source of truth for all documentation is `pkg/embedded/skill/`. `.agents/skills/dotfiles` is a relative symlink to that directory.
 
 - `src/pages/index.astro` is the home page. Its sections are in `src/sections/` and their behavior is in `src/home/`.
+- `docsNav.ts` lists every documentation page in reading order. The sidebar, the front page at `/docs/` (`src/pages/docs.astro`) and the page descriptions come from it.
 - `packages/docs/sync.ts` copies the root `README.md` to the Overview page at `/overview/`.
 - `packages/docs/sync.ts` copies skill references from `.agents/skills/dotfiles/` into `src/content/docs/`.
 - It rewrites relative markdown links (`.md`) to clean Starlight web routes at build time.
 - It also copies `scripts/managed-installer/install.sh` to `public/install.sh` so the hosted install script is always published from the current tree.
+
+## Documentation pages
+
+Starlight renders the pages. `src/starlight/` replaces its header, page title, table of contents and column layout, `src/docs/` holds the browser behavior, and `src/styles/docs.css` the style.
+
+- Add a page to `docsNav.ts` when you add a reference file. Its `word` is what the disc board beside the title spells.
+- `findApiLinks.ts` links calls in TypeScript examples to their reference. Add an entry when a builder or shell method is added. The build test checks every target.
+- `rehypeAlerts.ts` renders GitHub alerts such as `> [!TIP]` as asides.
+
+`src/discs/` draws the flip discs for both the home page and the documentation.
 
 ## Home page
 

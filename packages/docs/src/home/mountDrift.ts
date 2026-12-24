@@ -1,5 +1,5 @@
 import { DRIFT_BASE } from "./constants";
-import { findElement } from "./findElement";
+import { findElement } from "../lib/findElement";
 import { settleDrift } from "./settleDrift";
 
 type EditCallback = () => void;

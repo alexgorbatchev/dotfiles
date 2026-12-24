@@ -1,0 +1,34 @@
+---
+import { DOCS_PAGES, REST_WORD } from "../../docsNav";
+
+const { entry } = Astro.locals.starlightRoute;
+const isFront = entry.id === "docs";
+const word = entry.id === "404" ? "404" : (DOCS_PAGES.find(({ slug }) => slug === entry.id)?.word ?? REST_WORD);
+---
+
+<div class:list={["docs-band", { "is-front": isFront }]}>
+  <div>
+    {/* Starlight's table of contents and skip link look for this id. */}
+    <h1 id="_top">{entry.data.title}</h1>
+    <p class="docs-summary">
+      {
+        isFront ? (
+          <>
+            New here? <a href={`${import.meta.env.BASE_URL}configuration/getting-started/`}>Getting Started</a> takes you
+            from an empty directory to a first working tool.
+          </>
+        ) : (
+          entry.data.description
+        )
+      }
+    </p>
+  </div>
+  <canvas class="docs-board" data-word={word} aria-hidden="true"></canvas>
+</div>
+
+<script>
+  import { mountPageBoard } from "../docs/mountPageBoard";
+  import { findElement } from "../lib/findElement";
+
+  void mountPageBoard(findElement(document, ".docs-board", HTMLCanvasElement));
+</script>

@@ -1,0 +1,19 @@
+---
+import StarlightPage from "@astrojs/starlight/components/StarlightPage.astro";
+
+const base = import.meta.env.BASE_URL;
+---
+
+<StarlightPage
+  frontmatter={{
+    title: "Page not found",
+    description: "Nothing is published at this address. The page may have moved.",
+    tableOfContents: false,
+    pagefind: false,
+    editUrl: false,
+    prev: false,
+    next: false,
+  }}
+>
+  <p>Search for what you need, or start from the <a href={`${base}docs/`}>list of all pages</a>.</p>
+</StarlightPage>

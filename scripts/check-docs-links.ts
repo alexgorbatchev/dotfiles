@@ -18,7 +18,7 @@ import type { IParsedMarkdownDocument } from "./docs-links/types";
 const DOCS_ROOT = ".agents/skills/dotfiles";
 const ENTRY_PAGE = "SKILL.md";
 const PUBLISHED_DIRECTORY = "references";
-const SIDEBAR_CONFIG = "packages/docs/astro.config.mjs";
+const SIDEBAR_CONFIG = "packages/docs/docsNav.ts";
 /** `packages/docs/sync.ts` writes this page from the root README. */
 const GENERATED_PAGES: ReadonlySet<string> = new Set(["overview"]);
 

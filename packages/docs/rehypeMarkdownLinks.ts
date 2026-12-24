@@ -3,6 +3,7 @@ import { posix } from "node:path";
 import { resolveMarkdownLinkRoute } from "./resolveMarkdownLinkRoute";
 import type { AnchorVisitor, IHastNode, IRehypeMarkdownLinksOptions, MarkdownLinkTransformer } from "./types";
 
+const FILE_NAME_PATTERN = /^[\w/-]+\.md$/;
 const BACKSLASH_PATTERN = /\\/g;
 
 function toPosixPath(filePath: string): string {
@@ -10,8 +11,8 @@ function toPosixPath(filePath: string): string {
 }
 
 function visitAnchors(node: IHastNode, visit: AnchorVisitor): void {
-  if (node.type === "element" && node.tagName === "a" && node.properties !== undefined) {
-    visit(node.properties);
+  if (node.type === "element" && node.tagName === "a") {
+    visit(node);
   }
 
   for (const child of node.children ?? []) {
@@ -25,7 +26,7 @@ function visitAnchors(node: IHastNode, visit: AnchorVisitor): void {
  * The same markdown tree is read by agents (`dotfiles skill`), embedded in the binary, and published
  * as the website. `api-reference/lifecycle-hooks.md` is the correct link for the first two readers, so
  * only the website rewrites it, at the markdown-to-HTML step, resolved against the linking file's own
- * location inside the docs collection. Register it as `[rehypeMarkdownLinks, options]`.
+ * location inside the docs collection. A link that shows a file name gets the title of the page. Register it as `[rehypeMarkdownLinks, options]`.
  */
 export function rehypeMarkdownLinks(options: IRehypeMarkdownLinksOptions): MarkdownLinkTransformer {
   const contentDir = toPosixPath(options.contentDir);
@@ -41,17 +42,24 @@ export function rehypeMarkdownLinks(options: IRehypeMarkdownLinksOptions): Markd
       return;
     }
 
-    visitAnchors(tree, (properties) => {
-      const href = properties["href"];
+    visitAnchors(tree, ({ properties, children }) => {
+      const href = properties?.["href"];
 
-      if (typeof href !== "string") {
+      if (properties === undefined || typeof href !== "string") {
         return;
       }
 
       const route = resolveMarkdownLinkRoute(href, pagePath, options.base);
 
-      if (route !== undefined) {
-        properties["href"] = route;
+      if (route === undefined) {
+        return;
+      }
+      properties["href"] = route;
+
+      // Agents open the file a link names; a visitor knows the page by its title.
+      const text = children?.[0];
+      if (text?.value !== undefined && FILE_NAME_PATTERN.test(text.value)) {
+        text.value = options.titleOf(route.slice(options.base.length).replace(/\/(?:#.*)?$/, "")) ?? text.value;
       }
     });
   };

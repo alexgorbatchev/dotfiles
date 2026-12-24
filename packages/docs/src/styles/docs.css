@@ -1,11 +1,929 @@
+/* Starlight keeps its styles in cascade layers, so every rule here wins without extra specificity. */
+
 :root {
+  --red: #ff4a26;
+  --bright: #fff6ec;
+  --ink: #1f0c07;
+  --ink-raised: #35180f;
+  --sky: #c3e4f0;
+  --gutter: max(3vw, 18px);
+
+  --sl-font: Overpass;
+  --sl-font-mono: "Overpass Mono";
+  --sl-text-body: 1.0625rem;
+  --sl-text-code: 0.875rem;
+  --sl-text-code-sm: 0.9em;
+  --sl-text-h2: 2.125rem;
+  --sl-text-h3: 1.5rem;
+  --sl-text-h4: 1.1875rem;
+  --sl-line-height: 1.6;
+  --sl-line-height-headings: 1.12;
+  --sl-content-width: 50rem;
+  --sl-nav-height: 5rem;
+  --sl-sidebar-width: 17.5rem;
+
+  /* Dark theme, the default in Starlight's own variables. */
+  --sl-color-white: #fff6ec;
+  --sl-color-gray-1: #f6e4da;
+  --sl-color-gray-2: #ecd6cb;
+  --sl-color-gray-3: #c9a497;
+  --sl-color-gray-4: #8a5f52;
+  --sl-color-gray-5: #4b2a20;
+  --sl-color-gray-6: #35180f;
+  --sl-color-black: #140704;
   --sl-color-accent-low: #4a1509;
-  --sl-color-accent: #d9371a;
-  --sl-color-accent-high: #ffc4b5;
+  --sl-color-accent: #ff4a26;
+  --sl-color-accent-high: #ffa48c;
+  --sl-color-text-invert: #1f0c07;
+  --sl-color-bg-nav: #ff4a26;
+  --sl-color-bg-sidebar: #140704;
+  --sl-color-bg-inline-code: #35180f;
+  --sl-color-hairline: #35180f;
+  --sl-color-hairline-light: #35180f;
+  --sl-color-hairline-shade: #35180f;
+  --code-ground: #260f08;
+  --disc-idle: #4b2a20;
+  --sl-color-backdrop-overlay: rgb(20 7 4 / 0.72);
+  --note: #12333f;
+  --note-ink: #dcf1f9;
 }
 
 :root[data-theme="light"] {
+  --sl-color-white: #1f0c07;
+  --sl-color-gray-1: #2b130b;
+  --sl-color-gray-2: #35180f;
+  --sl-color-gray-3: #6b4a40;
+  --sl-color-gray-4: #8a6a5f;
+  --sl-color-gray-5: #e3d3cb;
+  --sl-color-gray-6: #f1e7e1;
+  --sl-color-gray-7: #f8f2ee;
+  --sl-color-black: #fff;
   --sl-color-accent-low: #ffdcd2;
-  --sl-color-accent: #c22e13;
+  --sl-color-accent: #ff4a26;
   --sl-color-accent-high: #651808;
+  --sl-color-text-accent: #c22e13;
+  --sl-color-text-invert: #1f0c07;
+  --sl-color-bg-nav: #ff4a26;
+  --sl-color-bg-sidebar: #fff;
+  --sl-color-bg-inline-code: #e2f1f7;
+  --sl-color-hairline: #f1e7e1;
+  --sl-color-hairline-light: #f1e7e1;
+  --sl-color-hairline-shade: #f1e7e1;
+  --code-ground: #1f0c07;
+  --disc-idle: #ffcfc3;
+  --sl-color-backdrop-overlay: rgb(31 12 7 / 0.5);
+  --note: #c3e4f0;
+  --note-ink: #1f0c07;
+}
+
+@media (max-width: 49.99em) {
+  :root {
+    --sl-nav-height: 4.5rem;
+    --sl-text-h2: 1.75rem;
+    --sl-text-h3: 1.375rem;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 140ms;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+body {
+  font-variant-ligatures: none;
+}
+
+/* Header */
+
+.page > .header {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  border: 0;
+  background: var(--red);
+  color: var(--ink);
+}
+
+:root[data-has-sidebar] .page > .header {
+  padding: 0;
+}
+
+.docs-header {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 20px;
+  padding-inline: var(--gutter);
+}
+
+.docs-progress {
+  --ground: #ff4a26;
+  --disc-dark: #e5381a;
+  --disc-bright: #fff6ec;
+  display: block;
+  width: 100%;
+  height: 16px;
+  cursor: pointer;
+}
+
+.docs-header .site-title {
+  padding-block: 10px;
+  color: var(--ink);
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.docs-header-links {
+  display: flex;
+  align-items: center;
+  gap: clamp(16px, 2vw, 28px);
+  margin-left: auto;
+  font-weight: 700;
+}
+
+.docs-header-links > a {
+  /* Overpass sits high in its line. This puts the links on the baseline of the title and the search. */
+  padding-block: 12px 8px;
+  color: inherit;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.docs-header-links > a:hover,
+.docs-header-links > a[aria-current] {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.3em;
+}
+
+.docs-header site-search button[data-open-modal] {
+  gap: 10px;
+  width: clamp(180px, 22vw, 300px);
+  height: 42px;
+  max-width: none;
+  padding: 0 8px 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--bright);
+  font-size: 16px;
+}
+
+.docs-header site-search button[data-open-modal] > span {
+  padding-top: 3px;
+}
+
+.docs-header site-search button[data-open-modal]:hover {
+  background: var(--ink-raised);
+}
+
+.docs-header site-search button[data-open-modal] > kbd {
+  padding: 3px 10px 0;
+  border-radius: 999px;
+  background: var(--ink-raised);
+  color: var(--bright);
+}
+
+.docs-header starlight-theme-select label {
+  --sl-label-color: var(--ink);
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.docs-header starlight-theme-select select {
+  width: 104px;
+  padding-inline-start: 1.9rem;
+  padding-top: calc(0.6875rem + 2px);
+  font-size: 16px;
+}
+
+.docs-header starlight-theme-select .label-icon {
+  font-size: 1.125rem;
+}
+
+.docs-header starlight-theme-select label:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+.docs-header starlight-theme-select option {
+  background: var(--bright);
+  color: var(--ink);
+}
+
+:focus-visible {
+  outline: 3px solid var(--red);
+  outline-offset: 3px;
+}
+
+:is(.page > .header, .docs-band) :focus-visible,
+.sl-menu-button:focus-visible {
+  outline-color: var(--ink);
+}
+
+@media (max-width: 62em) {
+  :root {
+    --sl-sidebar-width: 14.5rem;
+  }
+
+  /* The sidebar beside it has the other links. */
+  .docs-header-links > a:not(.is-external) {
+    display: none;
+  }
+}
+
+@media (max-width: 49.99em) {
+  .docs-header {
+    gap: 8px;
+    padding-inline-end: 68px;
+  }
+
+  .docs-header-links {
+    display: none;
+  }
+
+  .docs-header .site-title {
+    margin-right: auto;
+    padding-block: 13px 7px;
+  }
+
+  .docs-header site-search button[data-open-modal] {
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    background: none;
+    color: var(--ink);
+  }
+}
+
+.sl-menu-button.sl-menu-button {
+  top: 6px;
+  width: 44px;
+  height: 44px;
+  align-items: center;
+  justify-content: center;
+  background: var(--ink);
+  color: var(--bright);
+  box-shadow: none;
+}
+
+/* The search field already changes its own border. */
+.page > .header #starlight__search input:focus-visible {
+  outline: none;
+}
+
+/* Sidebar */
+
+.docs-sidebar-toggle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  margin-inline: -10px -6px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.docs-sidebar-toggle:hover {
+  background: var(--ink);
+  color: var(--bright);
+}
+
+.docs-sidebar-toggle svg {
+  width: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+.docs-sidebar-edge {
+  display: none;
+  position: fixed;
+  z-index: var(--sl-z-index-menu);
+  inset-block: var(--sl-nav-height) 0;
+  left: calc(var(--sl-sidebar-width) - 6px);
+  width: 12px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.docs-sidebar-edge::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: 5px;
+  width: 2px;
+  background: transparent;
+}
+
+.docs-sidebar-edge:is(:hover, :focus-visible, [data-dragging])::after {
+  background: var(--red);
+}
+
+.docs-sidebar-edge:focus-visible {
+  outline: none;
+}
+
+@media (min-width: 50em) {
+  :root[data-has-sidebar] :is(.docs-sidebar-toggle, .docs-sidebar-edge) {
+    display: flex;
+  }
+
+  :root[data-sidebar-hidden] {
+    --sl-content-inline-start: 0rem;
+  }
+
+  :root[data-sidebar-hidden] :is(.sidebar-pane, .docs-sidebar-edge) {
+    display: none;
+  }
+}
+
+.sidebar-pane {
+  border-inline-end: 0;
+}
+
+.sidebar-content {
+  padding: 28px 12px 40px var(--gutter);
+}
+
+.sidebar-content ul ul li {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.sidebar-content .top-level > li + li {
+  margin-top: 18px;
+}
+
+.sidebar-content summary {
+  min-height: 36px;
+  padding: 0;
+}
+
+.sidebar-content summary .caret {
+  translate: 0 -3px;
+}
+
+.sidebar-content .large {
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.sidebar-content a,
+.docs-toc a {
+  position: relative;
+  padding-block: 7px 5px;
+  padding-inline: 22px 6px;
+  border-radius: 0;
+  font-size: 16px;
+  line-height: 1.3;
+}
+
+.sidebar-content a.large {
+  padding-inline-start: 22px;
+  color: var(--sl-color-gray-2);
+  font-size: 16px;
+  font-weight: 400;
+}
+
+/* A disc beside each link, turned over on the current page. */
+.sidebar-content a::before,
+.docs-toc a::before {
+  content: "";
+  position: absolute;
+  top: calc(7px + 0.65em - 7px);
+  left: 0;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--disc-idle);
+  transition:
+    transform 180ms ease-in-out,
+    background 0s 90ms;
+}
+
+.sidebar-content a:hover::before,
+.docs-toc a:hover::before {
+  background: var(--red);
+  transform: rotateX(180deg);
+}
+
+.sidebar-content a[aria-current="page"],
+.sidebar-content a[aria-current="page"]:hover,
+.sidebar-content a[aria-current="page"]:focus {
+  background: none;
+  color: var(--sl-color-white);
+  font-weight: 800;
+}
+
+.sidebar-content a[aria-current="page"]::before,
+.docs-toc a[aria-current="true"]::before {
+  background: var(--red);
+}
+
+/* Page: a title band across both columns, then the text beside its contents. */
+
+.main-frame {
+  padding-top: var(--sl-nav-height);
+}
+
+main {
+  padding: 0;
+}
+
+.docs-columns .content-panel {
+  padding: 48px var(--gutter) 64px;
+}
+
+.docs-columns .content-panel + .content-panel {
+  border: 0;
+}
+
+.docs-columns .content-panel:first-child {
+  padding-block: clamp(28px, 4vw, 60px) clamp(28px, 3vw, 44px);
+  position: relative;
+  background: var(--red);
+  color: var(--ink);
+}
+
+.docs-columns .content-panel:first-child .sl-container {
+  max-width: none;
+}
+
+.docs-columns h1 {
+  max-width: 20ch;
+  margin: 0;
+  color: var(--ink);
+  font-size: clamp(2.5rem, 5vw, 4.75rem);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 0.98;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.docs-columns .docs-summary {
+  max-width: 58ch;
+  margin-top: 16px;
+  font-size: clamp(1.0625rem, 1.4vw, 1.25rem);
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+.docs-columns .sl-container {
+  margin-inline: 0;
+}
+
+.docs-columns .docs-summary a {
+  color: inherit;
+  font-weight: 700;
+  text-underline-offset: 0.2em;
+}
+
+.docs-board {
+  --ground: #ff4a26;
+  --disc-dark: #e5381a;
+  --disc-bright: #fff6ec;
+  display: block;
+  touch-action: pan-y;
+}
+
+/* Beside a title there is only room for the board on a wide screen. */
+.docs-band:not(.is-front) .docs-board {
+  display: none;
+}
+
+.docs-band.is-front .docs-board {
+  width: calc(100% + 2 * var(--gutter));
+  height: clamp(150px, 26vh, 260px);
+  margin: 28px calc(var(--gutter) * -1) calc(-1 * clamp(28px, 3vw, 44px));
+}
+
+@media (min-width: 72rem) {
+  .docs-band:not(.is-front) {
+    min-height: 130px;
+    padding-inline-end: 40%;
+  }
+
+  /* Out of the flow: a canvas in it would grow the band it measures itself by. */
+  .docs-band:not(.is-front) .docs-board {
+    display: block;
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: 38%;
+    height: 100%;
+  }
+}
+
+@media (min-width: 72rem) {
+  .docs-columns.has-contents {
+    display: grid;
+    grid-template-columns: minmax(0, calc(var(--sl-content-width) + 2 * var(--gutter))) minmax(17rem, 19rem) minmax(
+        0,
+        1fr
+      );
+  }
+
+  .docs-columns.has-contents > main {
+    display: contents;
+  }
+
+  .docs-columns.has-contents .content-panel:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .docs-contents {
+    position: sticky;
+    top: var(--sl-nav-height);
+    grid-row: 2;
+    grid-column: 2;
+    align-self: start;
+    max-height: calc(100vh - var(--sl-nav-height));
+    padding: 48px var(--gutter) 40px 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+}
+
+/* On this page */
+
+.docs-contents .right-sidebar-panel {
+  padding: 0;
+}
+
+.docs-contents .right-sidebar-panel .sl-container {
+  width: auto;
+  max-width: none;
+}
+
+.docs-toc h2 {
+  margin: 0 0 10px;
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.docs-toc ul {
+  padding: 0;
+  list-style: none;
+}
+
+.docs-toc ul ul {
+  padding-inline-start: 16px;
+}
+
+.docs-toc a {
+  padding-inline: 20px 0;
+  color: var(--sl-color-gray-3);
+  font-size: 15px;
+}
+
+.docs-toc a:is(:hover, [aria-current="true"]) {
+  color: var(--sl-color-white);
+}
+
+.docs-toc a[aria-current="true"] {
+  font-weight: 700;
+}
+
+.docs-toc a::before {
+  width: 9px;
+  height: 9px;
+}
+
+.docs-toc input {
+  width: 100%;
+  height: 42px;
+  margin-bottom: 8px;
+  padding: 3px 16px 0;
+  border: 2px solid var(--sl-color-gray-4);
+  border-radius: 999px;
+  background: none;
+  color: var(--sl-color-white);
+  font: inherit;
+  font-size: 15px;
+}
+
+.docs-toc input::placeholder {
+  color: var(--sl-color-gray-3);
+  opacity: 1;
+}
+
+.docs-toc input:focus {
+  outline: 2px solid var(--red);
+  outline-offset: 0;
+}
+
+.docs-toc [data-empty] {
+  color: var(--sl-color-gray-3);
+  font-size: 15px;
+}
+
+/* On a small screen the contents are a bar that belongs to the header. */
+mobile-starlight-toc nav {
+  border: 0;
+  background: var(--red);
+}
+
+mobile-starlight-toc summary {
+  gap: 12px;
+  border: 0;
+  padding-inline: var(--gutter);
+  color: var(--ink);
+  font-size: 15px;
+}
+
+mobile-starlight-toc summary .toggle,
+mobile-starlight-toc details[open] .toggle,
+mobile-starlight-toc details .toggle:hover {
+  gap: 6px;
+  padding: 10px 10px 8px 16px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: none;
+  color: var(--ink);
+  font-weight: 700;
+}
+
+mobile-starlight-toc .caret {
+  transform: rotateZ(90deg);
+}
+
+mobile-starlight-toc details[open] .caret {
+  transform: rotateZ(-90deg);
+}
+
+mobile-starlight-toc .display-current {
+  translate: 0 2px;
+  color: var(--ink);
+}
+
+@media (max-width: 71.99rem) {
+  .has-contents .content-panel:first-child {
+    padding-top: calc(var(--sl-mobile-toc-height) + 16px);
+  }
+}
+
+/* Text */
+
+.sl-markdown-content :is(h2, h3, h4, h5) {
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.sl-markdown-content :is(h4, h5) {
+  letter-spacing: -0.015em;
+}
+
+.sl-markdown-content :not(h2, h3, h4, h5, .sl-heading-wrapper) + .sl-heading-wrapper.level-h2 {
+  margin-top: 2em;
+}
+
+.sl-markdown-content a:not(.api-link, .sl-anchor-link) {
+  color: inherit;
+  text-decoration-color: var(--red);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.2em;
+}
+
+.sl-markdown-content a:not(.api-link, .sl-anchor-link):hover {
+  color: inherit;
+  background: var(--red);
+  color: var(--ink);
+}
+
+.sl-markdown-content code:not(pre code) {
+  padding: 0.18em 0.36em 0.06em;
+  border-radius: 6px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  overflow-wrap: anywhere;
+}
+
+.sl-markdown-content :is(h2, h3, h4, h5, a) code:not(pre code) {
+  padding: 0;
+  background: none;
+}
+
+.sl-markdown-content li + li {
+  margin-top: 0.5rem;
+}
+
+.sl-markdown-content :is(ul, ol) {
+  padding-inline-start: 1.35rem;
+}
+
+.sl-markdown-content :is(th, td) {
+  padding: 12px 18px 10px;
+}
+
+.sl-markdown-content :is(th, td):first-child {
+  padding-inline-start: 0;
+}
+
+.sl-markdown-content th {
+  border-bottom: 2px solid var(--sl-color-white);
+  font-weight: 800;
+}
+
+.sl-markdown-content td code:not(pre code) {
+  overflow-wrap: normal;
+}
+
+.sl-markdown-content blockquote,
+.starlight-aside {
+  padding: 18px 22px 16px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--note);
+  color: var(--note-ink);
+}
+
+.starlight-aside--caution,
+.starlight-aside--danger {
+  background: var(--red);
+  color: var(--ink);
+}
+
+.starlight-aside__title {
+  color: inherit;
+  font-weight: 800;
+}
+
+.starlight-aside__title + .starlight-aside__content {
+  margin-top: 4px;
+}
+
+.sl-markdown-content :is(blockquote, .starlight-aside) code:not(pre code) {
+  padding: 0;
+  background: none;
+}
+
+.sl-markdown-content :is(blockquote, .starlight-aside) a:not(.api-link) {
+  text-decoration-color: currentColor;
+}
+
+/* Code */
+
+.expressive-code .frame pre,
+.expressive-code .frame.is-terminal pre,
+.expressive-code .frame.has-title pre {
+  border-radius: 14px;
+  background: var(--code-ground);
+}
+
+.expressive-code .frame .header {
+  display: none;
+}
+
+.expressive-code .frame.has-title:not(.is-terminal) .header {
+  display: block;
+  padding: 16px 22px 0;
+  border-radius: 14px 14px 0 0;
+  background: var(--code-ground);
+}
+
+.expressive-code .frame.has-title:not(.is-terminal) pre {
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+}
+
+.expressive-code .frame.has-title .header .title {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #d9b8ab;
+}
+
+.expressive-code .frame .header::before,
+.expressive-code .frame .header .title::after {
+  display: none;
+}
+
+.expressive-code .api-link {
+  color: inherit;
+  text-decoration: underline dotted 1px #a06a58;
+  text-underline-offset: 0.28em;
+}
+
+.expressive-code .api-link:hover,
+.expressive-code .api-link:focus-visible {
+  background: var(--red);
+  text-decoration: none;
+}
+
+.expressive-code :is(.api-link:hover, .api-link:focus-visible) span {
+  color: var(--ink);
+}
+
+/* Foot */
+
+.docs-columns footer .meta a {
+  color: inherit;
+  font-size: 16px;
+}
+
+.pagination-links {
+  margin-top: 8px;
+  padding-top: 24px;
+  border-top: 2px solid var(--sl-color-white);
+}
+
+.pagination-links:not(:has(a)) {
+  display: none;
+}
+
+.pagination-links a {
+  align-items: flex-end;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  font-size: 16px;
+}
+
+.pagination-links .link-title {
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.pagination-links a:hover .link-title {
+  text-decoration: underline;
+  text-decoration-color: var(--red);
+  text-underline-offset: 0.2em;
+}
+
+/* Documentation front page */
+
+.docs-index {
+  max-width: 72rem;
+}
+
+.docs-index section + section {
+  margin-top: 56px;
+}
+
+.docs-index h2 {
+  color: var(--sl-color-white);
+  font-size: var(--sl-text-h2);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+}
+
+.docs-index ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr));
+  gap: 28px clamp(24px, 3vw, 48px);
+  margin-top: 20px;
+  padding: 0;
+  list-style: none;
+}
+
+.docs-index li + li {
+  margin-top: 0;
+}
+
+.docs-index a {
+  color: var(--sl-color-white);
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  text-decoration-color: var(--red);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.2em;
+}
+
+.docs-index a:hover {
+  background: var(--red);
+  color: var(--ink);
+}
+
+.docs-index p {
+  max-width: 40ch;
+  margin-top: 4px;
+  color: var(--sl-color-gray-3);
+  line-height: 1.45;
+}
+
+:root:not([data-has-toc]) .docs-columns .sl-container {
+  max-width: 72rem;
 }

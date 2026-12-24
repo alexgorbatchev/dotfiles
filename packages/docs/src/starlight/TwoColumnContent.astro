@@ -1,0 +1,10 @@
+<div class:list={["docs-columns", { "has-contents": Astro.locals.starlightRoute.toc }]}>
+  {
+    Astro.locals.starlightRoute.toc && (
+      <aside class="docs-contents print:hidden">
+        <slot name="right-sidebar" />
+      </aside>
+    )
+  }
+  <slot />
+</div>

@@ -3,16 +3,21 @@ import path from "node:path";
 import { $ } from "bun";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
+import { DOCS_PAGES } from "../docsNav";
 import { prepareDocsWorkspace } from "../workspace";
 import { cleanupDir, collectHrefs, findBrokenInternalLinks } from "./helpers";
 
 const DOCS_DIR = path.resolve(import.meta.dir, "..");
 let fixtureRoot: string;
 let distDir: string;
-const MARKDOWN_HREF_PATTERN = /\.md(?:#.*)?$/;
+// "Edit page" opens the markdown source on GitHub.
+const MARKDOWN_HREF_PATTERN = /^(?!https:\/\/github\.com\/[^/]+\/[^/]+\/edit\/).*\.md(?:#.*)?$/;
 const BUILD_TIMEOUT_MS = 180_000;
 // Starlight decorates every heading with a `.sl-anchor-link`; only the links written in the source count.
 const CONTENT_LINK_SELECTOR = ".sl-markdown-content a:not(.sl-anchor-link)";
+// Links the site adds to calls in code examples. HTMLRewriter does not take a list inside `:not()`.
+const API_LINK_SELECTOR = ".sl-markdown-content a.api-link";
+const WRITTEN_LINK_SELECTOR = ".sl-markdown-content a:not(.sl-anchor-link):not(.api-link)";
 const HOME_LINK_SELECTOR = ".hero a, .band a, .start a";
 
 async function readPage(route: string): Promise<string> {
@@ -50,18 +55,55 @@ describe("site build", () => {
   });
 
   test("resolves every link on the home page", async () => {
-    expect(await collectHrefs(await readPage("."), HOME_LINK_SELECTOR)).toContain("/dotfiles/overview/");
+    expect(await collectHrefs(await readPage("."), HOME_LINK_SELECTOR)).toContain("/dotfiles/docs/");
     expect(await findBrokenInternalLinks(distDir, "/dotfiles/", HOME_LINK_SELECTOR)).toEqual([]);
   });
 
+  test("links the calls in a code example to their reference", async () => {
+    expect(await collectHrefs(await readPage("overview"), API_LINK_SELECTOR)).toContain(
+      "/dotfiles/api-reference/shell-integration/#managed-blocks",
+    );
+  });
+
+  test("ships the stylesheet its code examples ask for", async () => {
+    const stylesheets = await collectHrefs(await readPage("make-tool"), "link[rel=stylesheet][href]");
+    const codeStyles = stylesheets.filter((href) => href.includes("/_astro/ec."));
+
+    expect(codeStyles).toHaveLength(1);
+    for (const href of codeStyles) {
+      expect(fs.existsSync(path.join(distDir, href.replace("/dotfiles/", "")))).toBe(true);
+    }
+  });
+
+  test("lists every documentation page on the documentation front page", async () => {
+    const hrefs = await collectHrefs(await readPage("docs"), ".docs-index a");
+
+    expect(hrefs).toEqual(DOCS_PAGES.map(({ slug }) => `/dotfiles/${slug}/`));
+    expect(await findBrokenInternalLinks(distDir, "/dotfiles/", ".docs-index a")).toEqual([]);
+  });
+
+  test("offers the list of pages at an address that does not exist", async () => {
+    const page = await Bun.file(path.join(distDir, "404.html")).text();
+
+    expect(page).toContain('data-word="404"');
+    expect(page).toContain('<a href="/dotfiles/docs/">list of all pages</a>');
+  });
+
+  test("renders GitHub alerts as asides", async () => {
+    const page = await readPage("configuration/getting-started");
+
+    expect(page).toContain("starlight-aside--caution");
+    expect(page).not.toContain("[!IMPORTANT]");
+  });
+
   test("rewrites a parent-relative link with a fragment", async () => {
-    const hrefs = await collectHrefs(await readPage("configuration/virtual-environments"), CONTENT_LINK_SELECTOR);
+    const hrefs = await collectHrefs(await readPage("configuration/virtual-environments"), WRITTEN_LINK_SELECTOR);
 
     expect(hrefs).toEqual(["/dotfiles/getting-started/cli-reference/#dotfiles-venv"]);
   });
 
   test("rewrites a parent-relative link to another section", async () => {
-    const hrefs = await collectHrefs(await readPage("installation-methods/manual"), CONTENT_LINK_SELECTOR);
+    const hrefs = await collectHrefs(await readPage("installation-methods/manual"), WRITTEN_LINK_SELECTOR);
 
     expect(hrefs).toEqual([
       "/dotfiles/installation-methods/curl-script/#scripts-that-install-themselves",
@@ -73,7 +115,7 @@ describe("site build", () => {
   });
 
   test("rewrites current-directory and parent-relative links on the same page", async () => {
-    const hrefs = await collectHrefs(await readPage("configuration/common-patterns"), CONTENT_LINK_SELECTOR);
+    const hrefs = await collectHrefs(await readPage("configuration/common-patterns"), WRITTEN_LINK_SELECTOR);
 
     expect(hrefs).toEqual([
       "/dotfiles/installation-methods/overview/",

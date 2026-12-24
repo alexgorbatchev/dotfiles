@@ -1,4 +1,3 @@
-import assert from "node:assert";
 import fs from "node:fs";
 import path from "node:path";
 import { $ } from "bun";
@@ -74,6 +73,21 @@ describe("documentation sync", () => {
     }
   });
 
+  test("gives each page the description, edit link and contents depth the website uses", () => {
+    const page = fs.readFileSync(path.join(tmpDir, "getting-started/cli-reference.md"), "utf8");
+
+    expect(page).toStartWith(
+      [
+        "---",
+        'description: "Every command and flag."',
+        "editUrl: https://github.com/alexgorbatchev/dotfiles/edit/main/pkg/embedded/skill/references/getting-started/cli-reference.md",
+        "tableOfContents: { minHeadingLevel: 2, maxHeadingLevel: 4 }",
+        "title: CLI Reference",
+        "---",
+      ].join("\n"),
+    );
+  });
+
   test("cli-reference includes the tool add command documentation", () => {
     const cliRefPath = path.join(tmpDir, "getting-started/cli-reference.md");
     const content = fs.readFileSync(cliRefPath, "utf8");
@@ -91,17 +105,16 @@ describe("documentation sync", () => {
     const overviewContent = fs.readFileSync(overviewPath, "utf8");
 
     const rootReadme = fs.readFileSync(path.join(REPO_ROOT, "README.md"), "utf8");
-    const rootH1Match = rootReadme.match(/^#\s+(.+)$/m);
-    assert(rootH1Match !== null);
-    const expectedTitle = rootH1Match[1];
-    expect(overviewContent).toMatch(new RegExp(`^---\\ntitle: "${expectedTitle}"\\n---`));
+    expect(overviewContent).toMatch(/^---\ndescription: .+\neditUrl: .+\/README\.md\ntitle: Overview\n---/);
 
     const expectedBody = rootReadme
       .replace(/^#\s+(.+)$\n*/m, "")
+      .replace(/^## Documentation\n[\s\S]*?(?=^## )/m, "")
       .replace(/\]\((?:\.agents\/skills\/dotfiles|pkg\/embedded\/skill)\/references\//g, "](")
       .trim();
     const actualBody = overviewContent.replace(/^---[\s\S]*?---\n*/, "").trim();
     expect(actualBody).toBe(expectedBody);
+    expect(actualBody).not.toContain("## Documentation");
     expect(actualBody).not.toContain("pkg/embedded/skill/references/");
     expect(actualBody).not.toContain(".agents/skills/dotfiles/references/");
   });

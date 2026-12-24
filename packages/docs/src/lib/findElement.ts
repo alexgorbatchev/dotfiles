@@ -4,7 +4,7 @@ type ElementClass<T extends Element> = new () => T;
 export function findElement<T extends Element>(root: ParentNode, selector: string, type: ElementClass<T>): T {
   const element = root.querySelector(selector);
   if (!(element instanceof type)) {
-    throw new Error(`Home page is missing ${selector}`);
+    throw new Error(`The page is missing ${selector}`);
   }
   return element;
 }

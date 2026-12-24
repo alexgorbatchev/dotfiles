@@ -1,18 +1,9 @@
-import { composeBoard } from "./composeBoard";
-import type { DiscState, IGridSize } from "./types";
+import type { ComposeDiscs, DiscState, IGridSize, IPitchLimits } from "./types";
 
 const FLIP_MS = 200;
 const TOUCH_RADIUS = 2.6;
-const DEFAULT_MIN_PITCH = 8;
-const MAX_PITCH = 14;
 const COLUMNS_AT_REST = 104;
 const GHOST_SCALE = 0.42;
-const FILL = 0.76;
-/** Height of the percentage in discs, and the columns "100%" needs at that height. */
-const PERCENT_ROWS = 9;
-const PERCENT_COLUMNS = 36;
-const CAP_HEIGHT = 0.7;
-const FONT = "Overpass, sans-serif";
 
 interface IDisc {
   shown: DiscState;
@@ -22,30 +13,27 @@ interface IDisc {
   touchedUntil: number;
 }
 
-interface IBoardColors {
+interface IFieldColors {
   ground: string;
   dark: string;
   bright: string;
 }
 
-/** A wall of flip discs drawn on a canvas. It spells one word and turns over where it is touched. */
-export class DiscBoard {
+/** A wall of flip discs drawn on a canvas. Discs turn over to reach a new pattern, and where they are touched. */
+export class DiscField {
   readonly #canvas: HTMLCanvasElement;
   readonly #context: CanvasRenderingContext2D;
-  readonly #colors: IBoardColors;
+  readonly #colors: IFieldColors;
   readonly #isStill: boolean;
-  /** Smallest distance between discs, so a long word can ask for a finer board on a phone. */
-  readonly #minPitch: number;
+  readonly #limits: IPitchLimits;
+  readonly #compose: ComposeDiscs;
   #grid: IGridSize = { columns: 0, rows: 0 };
-  #pitch = MAX_PITCH;
+  #pitch: number;
   #discs: IDisc[] = [];
   #targets: DiscState[] = [];
-  #word: string;
-  #progress: number;
-  #showsPercent: boolean;
   #frame = 0;
 
-  constructor(canvas: HTMLCanvasElement, word: string, progress: number, showsPercent: boolean) {
+  constructor(canvas: HTMLCanvasElement, limits: IPitchLimits, compose: ComposeDiscs) {
     const context = canvas.getContext("2d");
     if (context === null) {
       throw new Error("Canvas 2D is unavailable");
@@ -59,10 +47,9 @@ export class DiscBoard {
       bright: styles.getPropertyValue("--disc-bright"),
     };
     this.#isStill = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    this.#minPitch = Number(styles.getPropertyValue("--min-pitch")) || DEFAULT_MIN_PITCH;
-    this.#word = word;
-    this.#progress = progress;
-    this.#showsPercent = showsPercent;
+    this.#limits = limits;
+    this.#pitch = limits.max;
+    this.#compose = compose;
 
     new ResizeObserver(() => this.#resize()).observe(canvas);
     canvas.addEventListener("pointermove", (event) => this.#touch(event, TOUCH_RADIUS));
@@ -70,10 +57,13 @@ export class DiscBoard {
     this.#resize();
   }
 
-  show(word: string, progress: number): void {
-    this.#word = word;
-    this.#progress = progress;
-    this.#retarget();
+  /** Composes the pattern again and turns over the discs that changed. */
+  refresh(): void {
+    if (this.#discs.length === 0) {
+      return;
+    }
+    this.#targets = this.#compose(this.#grid);
+    this.#wake();
   }
 
   #resize(): void {
@@ -82,66 +72,14 @@ export class DiscBoard {
       return;
     }
     const ratio = Math.min(devicePixelRatio, 2);
-    this.#pitch = Math.min(MAX_PITCH, Math.max(this.#minPitch, clientWidth / COLUMNS_AT_REST));
+    this.#pitch = Math.min(this.#limits.max, Math.max(this.#limits.min, clientWidth / COLUMNS_AT_REST));
     this.#grid = { columns: Math.ceil(clientWidth / this.#pitch), rows: Math.floor(clientHeight / this.#pitch) };
     this.#canvas.width = clientWidth * ratio;
     this.#canvas.height = clientHeight * ratio;
     this.#context.setTransform(ratio, 0, 0, ratio, 0, 0);
-    this.#targets = this.#compose();
+    this.#targets = this.#compose(this.#grid);
     this.#discs = this.#targets.map((state) => ({ shown: state, next: state, flipStart: 0, touchedUntil: 0 }));
     this.#discs.forEach((disc, index) => this.#draw(index, disc.shown, 1));
-  }
-
-  /** Rasterises the word at one pixel per disc, so any word fits any board. */
-  #compose(): DiscState[] {
-    const { columns, rows } = this.#grid;
-    const letters = new OffscreenCanvas(columns, rows).getContext("2d", { willReadFrequently: true });
-    if (letters === null) {
-      return Array.from({ length: columns * rows }, (): DiscState => 0);
-    }
-
-    const gutter = Math.max(2, Math.round(columns * 0.045));
-    // Tens only: discs need longer to turn over than a single percent lasts.
-    const percent = `${Math.floor(this.#progress * 10) * 10}%`;
-    const hasRoom = this.#showsPercent && columns > 80;
-    letters.textBaseline = "alphabetic";
-
-    // The word is scaled by the ink it has, so "rg" fills the board as well as "fzf" does.
-    letters.font = `900 100px ${FONT}`;
-    const ink = letters.measureText(this.#word);
-    const inkHeight = ink.actualBoundingBoxAscent + ink.actualBoundingBoxDescent;
-    const room = columns - gutter * 2 - (hasRoom ? PERCENT_COLUMNS : 0);
-    const scale = Math.min((rows * FILL) / inkHeight, room / ink.width);
-    letters.font = `900 ${100 * scale}px ${FONT}`;
-    const baseline = Math.round((rows - inkHeight * scale) / 2 + ink.actualBoundingBoxAscent * scale);
-    const end = gutter + ink.width * scale;
-    letters.fillText(this.#word, gutter, baseline);
-    const word = letters.getImageData(0, 0, columns, rows).data;
-
-    letters.clearRect(0, 0, columns, rows);
-    if (hasRoom) {
-      letters.font = `800 ${PERCENT_ROWS / CAP_HEIGHT}px ${FONT}`;
-      letters.textAlign = "right";
-      letters.fillText(percent, columns - gutter, Math.round((rows + PERCENT_ROWS) / 2));
-    }
-    const figures = letters.getImageData(0, 0, columns, rows).data;
-
-    const alphaAt = (pixels: Uint8ClampedArray, column: number, row: number): number =>
-      pixels[(row * columns + column) * 4 + 3] ?? 0;
-    const states = composeBoard(
-      this.#grid,
-      (column, row) => alphaAt(word, column, row) > 120,
-      { start: gutter, end },
-      this.#progress,
-    );
-    return states.map((state, index) =>
-      alphaAt(figures, index % columns, Math.floor(index / columns)) > 120 ? 2 : state,
-    );
-  }
-
-  #retarget(): void {
-    this.#targets = this.#compose();
-    this.#wake();
   }
 
   #touch(event: PointerEvent, radius: number): void {

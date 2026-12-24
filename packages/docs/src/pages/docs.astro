@@ -1,0 +1,66 @@
+---
+import { getEntry } from "astro:content";
+import StarlightPage from "@astrojs/starlight/components/StarlightPage.astro";
+
+import { DOCS_SECTIONS } from "../../docsNav";
+
+const base = import.meta.env.BASE_URL;
+const sections = await Promise.all(
+  DOCS_SECTIONS.map(async ({ label, pages }) => ({
+    label,
+    pages: await Promise.all(
+      pages.map(async ({ slug, word, summary }) => {
+        const entry = await getEntry("docs", slug);
+        if (entry === undefined) {
+          throw new Error(`No documentation page is called ${slug}`);
+        }
+        return { title: entry.data.title, href: `${base}${slug}/`, word, summary };
+      }),
+    ),
+  })),
+);
+---
+
+<StarlightPage
+  frontmatter={{
+    title: "Documentation",
+    description: "Guides and reference for dotfiles: tool files, shell setup, commands and the 16 installation methods.",
+    tableOfContents: false,
+    pagefind: false,
+    editUrl: false,
+    prev: false,
+    next: false,
+  }}
+>
+  <div class="not-content docs-index">
+    {
+      sections.map(({ label, pages }) => (
+        <section>
+          <h2>{label}</h2>
+          <ul>
+            {pages.map(({ title, href, word, summary }) => (
+              <li>
+                <a href={href} data-word={word}>
+                  {title}
+                </a>
+                <p>{summary}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))
+    }
+  </div>
+</StarlightPage>
+
+<script>
+  import { spellLinks } from "../docs/spellLinks";
+
+  const words = new Map(
+    [...document.querySelectorAll<HTMLAnchorElement>("a[data-word]")].map((link) => [
+      link.pathname,
+      link.dataset["word"] ?? "",
+    ]),
+  );
+  spellLinks(words);
+</script>
