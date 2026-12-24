@@ -848,3 +848,48 @@ func TestInitializationPreservesLiteralPathsInRealShells(t *testing.T) {
 		})
 	}
 }
+
+// The generated code is run in pwsh by TestGeneratedPowerShellAliasesRun in
+// pkg/orchestrator. This covers how names and values are written into it.
+func TestPowerShellAliasWrapper(t *testing.T) {
+	tests := []struct {
+		name, alias, value string
+		want               []string
+	}{
+		{
+			name:  "command line",
+			alias: "ghp",
+			value: "gh pr",
+			want: []string{
+				"function __dotfiles_alias_ghp {",
+				"__dotfiles_run_alias 'ghp' 'gh pr' $args",
+				"__dotfiles_set_alias 'ghp' __dotfiles_alias_ghp",
+			},
+		},
+		{
+			name:  "quoted command",
+			alias: "tool",
+			value: ` "C:/Program Files/tool.exe" --name 'x' `,
+			want:  []string{`__dotfiles_run_alias 'tool' '& "C:/Program Files/tool.exe" --name ''x''' $args`},
+		},
+		{
+			name:  "special characters in the name",
+			alias: "g_1?.",
+			value: "git status",
+			want: []string{
+				"function __dotfiles_alias_g_5f_1_3f__2e_ {",
+				"__dotfiles_set_alias 'g_1?.' __dotfiles_alias_g_5f_1_3f__2e_",
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := PowerShellAliasWrapper(tt.alias, tt.value)
+			for _, want := range tt.want {
+				if !strings.Contains(got, want) {
+					t.Errorf("expected %q in:\n%s", want, got)
+				}
+			}
+		})
+	}
+}

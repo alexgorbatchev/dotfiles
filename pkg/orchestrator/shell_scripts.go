@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/alexgorbatchev/dotfiles/pkg/config"
+	"github.com/alexgorbatchev/dotfiles/pkg/fs"
 	"github.com/alexgorbatchev/dotfiles/pkg/secrets"
 	"github.com/alexgorbatchev/dotfiles/pkg/shell"
 	"github.com/alexgorbatchev/dotfiles/pkg/shellinit"
@@ -202,6 +203,7 @@ func (o *Orchestrator) generateShellScriptsLocked(ctx context.Context, tools []*
 			scriptLines = append(scriptLines, shellinit.GenerateSectionHeader("Tool-Specific Initializations"))
 
 			onceCounter := 1
+			hasAliasHelpers := false
 			for _, tool := range tools {
 				if !tool.IsActive() {
 					continue
@@ -283,7 +285,15 @@ func (o *Orchestrator) generateShellScriptsLocked(ctx context.Context, tools []*
 								continue
 							}
 							if sh == "powershell" {
-								toolBlockLines = append(toolBlockLines, fmt.Sprintf("Set-Alias -Name %s -Value %q", k, vResolved))
+								if !isPowerShellCommandLine(fsys, vResolved) {
+									toolBlockLines = append(toolBlockLines, fmt.Sprintf("Set-Alias -Name %s -Value %q", k, vResolved))
+									continue
+								}
+								if !hasAliasHelpers {
+									scriptLines = append(scriptLines, shellinit.PowerShellAliasHelpers)
+									hasAliasHelpers = true
+								}
+								toolBlockLines = append(toolBlockLines, shellinit.PowerShellAliasWrapper(k, vResolved))
 							} else {
 								toolBlockLines = append(toolBlockLines, fmt.Sprintf("alias %s='%s'", k, strings.ReplaceAll(vResolved, "'", "'\\''")))
 							}
@@ -459,6 +469,21 @@ func (o *Orchestrator) resolveSourceFilePath(path string, tool *config.ToolConfi
 		resolved = abs
 	}
 	return filepath.ToSlash(resolved)
+}
+
+// isPowerShellCommandLine reports whether an alias value is more than the name of one
+// command, which is all Set-Alias accepts. The path of an existing file is one command
+// even with spaces in it. A value that cannot be looked up, such as a command line
+// longer than a file name may be, is not such a path.
+func isPowerShellCommandLine(fsys fs.FS, value string) bool {
+	if len(strings.Fields(value)) < 2 {
+		return false
+	}
+	if !fsys.IsAbs(value) {
+		return true
+	}
+	exists, err := fsys.Exists(value)
+	return err != nil || !exists
 }
 
 func getShellTypeConfig(tool *config.ToolConfig, sh string) *config.ShellTypeConfig {

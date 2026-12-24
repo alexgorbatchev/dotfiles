@@ -75,6 +75,27 @@ export default defineTool((install, ctx) =>
 );
 ```
 
+## Aliases
+
+### `.aliases()` - Define Shell Aliases
+
+Define aliases as an object of names and the command each one runs. Arguments given to an alias are passed on after the arguments in its value.
+
+```typescript builder
+.shell((shell) => shell.aliases({ g: "git", ghp: "gh pr" }))
+```
+
+### PowerShell Aliases
+
+A value that names one command becomes a `Set-Alias`, and so does the path of an existing file, even with spaces in it. PowerShell aliases cannot hold more than one command name, so for a value of several words `dotfiles` generates a function that runs it and points the alias at that function. Such an alias takes extra arguments and piped input, and:
+
+- The value is PowerShell code, read each time the alias runs. A value written for another shell that PowerShell cannot parse reports an error when it is used and does not affect the rest of the startup script.
+- A value that starts with a quoted word runs that word as a command, so `"C:/Program Files/Tool/tool.exe" --flag` needs no `&`.
+- It replaces an alias PowerShell provides under the same name, such as `gc` or `dir`.
+- Inside its own value, the alias's name keeps its previous meaning: the alias PowerShell provides, or else the function, cmdlet or program. `ls: "ls --color"` therefore runs `ls` once.
+
+PowerShell reads the arguments of a function before the function runs. Quote `'--'` to pass it on, and quote a list such as `'a,b'` to pass it as one argument. The exit code of a program is in `$LASTEXITCODE`; `$?` describes the function, not the program.
+
 ## PATH Modifications
 
 ### `.path()` - Add Directory to PATH
