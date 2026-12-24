@@ -529,7 +529,7 @@ func TestGenerateShellScripts_PowershellFullEmission(t *testing.T) {
 		t.Errorf("expected PowerShell env export, got:\n%s", ps1Content)
 	}
 	// Alias
-	if !strings.Contains(ps1Content, `Set-Alias -Name ll -Value "Get-ChildItem"`) {
+	if !strings.Contains(ps1Content, `__dotfiles_set_alias 'll' "Get-ChildItem"`) {
 		t.Errorf("expected PowerShell alias, got:\n%s", ps1Content)
 	}
 	// Function

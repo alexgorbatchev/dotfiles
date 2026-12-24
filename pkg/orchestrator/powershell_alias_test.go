@@ -45,6 +45,9 @@ func TestGeneratedPowerShellAliasesRun(t *testing.T) {
 
 	aliases := &config.ShellTypeConfig{Aliases: map[string]string{
 		"single":     "probe",
+		"gp":         "probe",
+		"cd":         "probe",
+		"gcm":        "gcm",
 		"spacedpath": probePath,
 		"quotedpath": `"` + probePath + `" --flag`,
 		"ghp":        "probe pr",
@@ -75,6 +78,9 @@ func TestGeneratedPowerShellAliasesRun(t *testing.T) {
 		name, command, want string
 	}{
 		{"single word", "single a", "probe<a>"},
+		{"single word replaces a read-only built-in alias", "gp a", "probe<a>"},
+		{"single word replaces an all-scope built-in alias", "cd a", "probe<a>"},
+		{"single word that names itself", "(gcm Get-Date).Name", "Get-Date"},
 		{"path with spaces is one command", "spacedpath a", "probe<a>"},
 		{"quoted path with spaces", "quotedpath a", "probe<--flag><a>"},
 		{"several words", "ghp", "probe<pr>"},
@@ -129,7 +135,7 @@ func TestGeneratedPowerShellAliasesRun(t *testing.T) {
 	}
 }
 
-// The machine running the tests may have no pwsh, so the choice between Set-Alias and a
+// The machine running the tests may have no pwsh, so the choice between a plain alias and a
 // wrapper is also checked in the script itself.
 func TestGeneratedPowerShellAliasForms(t *testing.T) {
 	t.Parallel()
@@ -168,13 +174,13 @@ func TestGeneratedPowerShellAliasForms(t *testing.T) {
 
 	const helper = "function __dotfiles_run_alias("
 	single := generate(toolWith("one", map[string]string{"g": "git", "app": "/opt/my app/run"}))
-	for _, want := range []string{`Set-Alias -Name g -Value "git"`, `Set-Alias -Name app -Value "/opt/my app/run"`} {
+	for _, want := range []string{`__dotfiles_set_alias 'g' "git"`, `__dotfiles_set_alias 'app' "/opt/my app/run"`} {
 		if !strings.Contains(single, want) {
 			t.Errorf("expected %q in:\n%s", want, single)
 		}
 	}
 	if strings.Contains(single, helper) {
-		t.Error("aliases that name one command should not need the helpers")
+		t.Error("aliases that name one command should not need the function that runs text")
 	}
 
 	several := generate(
@@ -190,8 +196,10 @@ func TestGeneratedPowerShellAliasForms(t *testing.T) {
 			t.Errorf("expected %q in:\n%s", want, several)
 		}
 	}
-	if count := strings.Count(several, helper); count != 1 {
-		t.Errorf("helpers defined %d times, want once", count)
+	for _, definition := range []string{helper, "function __dotfiles_set_alias("} {
+		if count := strings.Count(several, definition); count != 1 {
+			t.Errorf("%q defined %d times, want once", definition, count)
+		}
 	}
 	if strings.Contains(several, `-Value "gh pr"`) {
 		t.Error("a value of several words must not be the name of one command")

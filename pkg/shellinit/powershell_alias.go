@@ -7,11 +7,24 @@ import (
 	shellquote "github.com/alexgorbatchev/dotfiles/pkg/shell"
 )
 
-// PowerShellAliasHelpers defines the functions every PowerShellAliasWrapper calls. The
-// generated script needs them once, before its first wrapper.
+// PowerShellSetAliasHelper defines the function that sets every alias. The generated
+// script needs it once, before its first alias. Set-Alias alone fails for a name that
+// PowerShell protects, such as gc or cd, and leaves the built-in alias in place.
+const PowerShellSetAliasHelper = `function __dotfiles_set_alias([string]$Name, [string]$Value) {
+  try {
+    Set-Alias -Name $Name -Value $Value -Scope 1 -Force -ErrorAction Stop
+  } catch {
+    # PowerShell refuses to replace an AllScope alias, such as cd, without this option.
+    Set-Alias -Name $Name -Value $Value -Scope 1 -Force -Option AllScope
+  }
+}`
+
+// PowerShellRunAliasHelper defines the function every PowerShellAliasWrapper calls. The
+// generated script needs it once, before its first wrapper and after
+// PowerShellSetAliasHelper, which it uses.
 //
-// An alias in bash and zsh is text the shell reads when the alias is used. The helpers
-// reproduce that in PowerShell:
+// An alias in bash and zsh is text the shell reads when the alias is used. The helper
+// reproduces that in PowerShell:
 //
 //   - The text is parsed when the alias runs. A value that is not valid PowerShell, such
 //     as one written for bash in a block shared by every shell, then fails on its own
@@ -23,15 +36,7 @@ import (
 //     then drops the name when it hands them to a program, so they are joined again.
 //
 // The variables are prefixed because the alias's text can see them.
-const PowerShellAliasHelpers = `function __dotfiles_set_alias([string]$Name, [string]$Value) {
-  try {
-    Set-Alias -Name $Name -Value $Value -Scope 1 -Force -ErrorAction Stop
-  } catch {
-    # PowerShell refuses to replace an AllScope alias, such as cd, without this option.
-    Set-Alias -Name $Name -Value $Value -Scope 1 -Force -Option AllScope
-  }
-}
-function __dotfiles_run_alias([string]$__dotfiles_name, [string]$__dotfiles_text, [object[]]$__dotfiles_args) {
+const PowerShellRunAliasHelper = `function __dotfiles_run_alias([string]$__dotfiles_name, [string]$__dotfiles_text, [object[]]$__dotfiles_args) {
   $__dotfiles_piped = $MyInvocation.ExpectingInput
   if ($__dotfiles_piped) { $__dotfiles_text = '$input | ' + $__dotfiles_text }
   $__dotfiles_script = [scriptblock]::Create($__dotfiles_text + ' @args')

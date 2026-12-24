@@ -203,7 +203,7 @@ func (o *Orchestrator) generateShellScriptsLocked(ctx context.Context, tools []*
 			scriptLines = append(scriptLines, shellinit.GenerateSectionHeader("Tool-Specific Initializations"))
 
 			onceCounter := 1
-			hasAliasHelpers := false
+			hasSetAliasHelper, hasRunAliasHelper := false, false
 			for _, tool := range tools {
 				if !tool.IsActive() {
 					continue
@@ -285,13 +285,19 @@ func (o *Orchestrator) generateShellScriptsLocked(ctx context.Context, tools []*
 								continue
 							}
 							if sh == "powershell" {
-								if !isPowerShellCommandLine(fsys, vResolved) {
-									toolBlockLines = append(toolBlockLines, fmt.Sprintf("Set-Alias -Name %s -Value %q", k, vResolved))
+								if !hasSetAliasHelper {
+									scriptLines = append(scriptLines, shellinit.PowerShellSetAliasHelper)
+									hasSetAliasHelper = true
+								}
+								// An alias cannot name itself: PowerShell would find no command at the end of it.
+								namesItself := strings.EqualFold(strings.TrimSpace(vResolved), k)
+								if !namesItself && !isPowerShellCommandLine(fsys, vResolved) {
+									toolBlockLines = append(toolBlockLines, fmt.Sprintf("__dotfiles_set_alias %s %q", shell.QuotePowerShell(k), vResolved))
 									continue
 								}
-								if !hasAliasHelpers {
-									scriptLines = append(scriptLines, shellinit.PowerShellAliasHelpers)
-									hasAliasHelpers = true
+								if !hasRunAliasHelper {
+									scriptLines = append(scriptLines, shellinit.PowerShellRunAliasHelper)
+									hasRunAliasHelper = true
 								}
 								toolBlockLines = append(toolBlockLines, shellinit.PowerShellAliasWrapper(k, vResolved))
 							} else {
