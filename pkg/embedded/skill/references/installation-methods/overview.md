@@ -1,14 +1,14 @@
 ---
-title: Overview
+title: Choosing a Method
 sidebar:
   order: 1
 ---
 
-# Overview
+# Choosing a Method
 
 The system supports multiple installation methods to accommodate different tool distribution patterns. Each method has its own page with its parameters and examples; this page compares them and links to those pages.
 
-## Choosing the Right Method
+## Comparing the Methods
 
 Direct download methods like `github-release`, `curl-tar`, or `curl-binary` are strongly recommended when available. Because they fetch isolated binaries directly into the dotfiles data directory, the dotfiles manager maintains full control over the runtime environment, version tracking, and execution shims.
 

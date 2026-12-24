@@ -1,4 +1,4 @@
-# Development
+# Developing dotfiles
 
 ```bash
 # Run Go unit tests

@@ -193,7 +193,7 @@ registration explicitly to resume managed installation.
 #### `dotfiles tool dev`
 
 Register a local build, list active registrations, or return a tool to its managed
-installation. See [Development Tools](tool-dev.md) for the command syntax,
+installation. See [Development Builds](tool-dev.md) for the command syntax,
 registration requirements, and maintenance behavior.
 
 #### `dotfiles tool uninstall [tool...]`

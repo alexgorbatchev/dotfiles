@@ -16,7 +16,7 @@ import { defineTool } from "@alexgorbatchev/dotfiles";
 export default defineTool((install, ctx) =>
   install("github-release", { repo: "BurntSushi/ripgrep" })
     .bin("rg")
-    .zsh((shell) => shell.completions("complete/_rg").aliases({ rg: "ripgrep" }))
+    .zsh((shell) => shell.completions("complete/_rg").aliases({ rgi: "rg -i" }))
     .bash((shell) => shell.completions("complete/rg.bash")),
 );
 ```

@@ -1,4 +1,4 @@
-# Create `.tool.ts` Configuration
+# Tool Guide
 
 ## Mission
 
@@ -21,7 +21,7 @@ You will receive:
 > [!TIP]
 > Provide only the minimum `install()` method and `.bin()` declaration necessary to get the tool working. **Do not overbuild**. Only add `assetPattern`, `assetSelector`, `version`, `dependsOn`, or hooks if the minimal configuration fails to install correctly or lacks necessary context. If GitHub release auto-selection downloads the wrong file, try the smallest `assetPattern` that fixes it before reaching for `assetSelector`.
 
-### 1) Tool Investigation
+### Tool Investigation
 
 Make best effort to find current README and installation instructions online for the tool to understand:
 
@@ -33,7 +33,7 @@ Make best effort to find current README and installation instructions online for
 - **Platform support**: macOS/Linux/Windows and supported CPU architectures.
 - **Dependencies**: runtime requirements (shared libs, language runtimes, etc.).
 
-### 2) Release Asset Analysis (if applicable)
+### Release Asset Analysis (if applicable)
 
 If the tool uses GitHub or Gitea/Forgejo releases, examine the latest release to determine:
 
@@ -44,7 +44,7 @@ If the tool uses GitHub or Gitea/Forgejo releases, examine the latest release to
 
 For `github-release`, this investigation is meant to verify whether the built-in selector already handles the release naming. Do not turn a standard OS/arch matrix into a custom `assetSelector` unless the default selection or a simple `assetPattern` has already been proven insufficient.
 
-### 3) Tool Behavior Analysis
+### Tool Behavior Analysis
 
 Research the tool’s runtime behavior:
 
@@ -71,6 +71,7 @@ configuration-only tool that contributes aliases, environment or symlinks.
 
 ### Step 2: Declare the Binaries
 
+> [!IMPORTANT]
 > **Every tool that provides a binary MUST have at least one `.bin()` declaration.** Without it, no shim is generated and the tool won't be accessible from the command line. This holds for every method, including the externally managed ones (`brew`, `apt`, `dnf`, `pacman`, `npm`, `dmg`, `pkg`): declare what the package provides so dotfiles manages it consistently.
 
 ```ts body
@@ -111,7 +112,8 @@ The configurator's methods are in
 [shell-integration.md](api-reference/shell-integration.md), and completions have their
 own page, [shell-completions.md](api-reference/shell-completions.md).
 
-> **⚠️ CRITICAL: Shell Startup Performance**
+> [!WARNING]
+> **Shell Startup Performance**
 >
 > All tool configurations MUST be optimized for shell boot time. Every millisecond counts when the shell starts.
 >
@@ -142,7 +144,8 @@ Reference: [Symbolic Links](api-reference/shell-integration.md#symbolic-links) a
 
 ### Step 5: Add Platform Support (only when needed)
 
-> **Important**: Only use `.platform()` when a single installer is unable to provide the necessary binaries. The `github-release` installer automatically selects the correct asset based on standard naming conventions. Only specify an `assetPattern` or [`assetSelector`](installation-methods/github-release.md#with-an-asset-selector) if the default logic fails or resolves the wrong asset.
+> [!IMPORTANT]
+> Only use `.platform()` when a single installer is unable to provide the necessary binaries. The `github-release` installer automatically selects the correct asset based on standard naming conventions. Only specify an `assetPattern` or [`assetSelector`](installation-methods/github-release.md#with-an-asset-selector) if the default logic fails or resolves the wrong asset.
 >
 > **Do not preemptively add `.platform()` overrides for missing architectures** (e.g. adding a `brew` fallback just because a macOS x64 build is missing from GitHub releases). The installer and OS (via Rosetta) may handle it gracefully. Assume the tool will work with a single method unless explicitly requested or verified to be broken.
 

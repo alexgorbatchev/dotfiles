@@ -1,4 +1,4 @@
-# Project plugins
+# Project Plugins
 
 Register shared installer and shell methods in `dotfiles.config.ts`. Tool files import the project's named `defineTool` to get completion and argument checking for exactly those methods. The package-level `defineTool` continues to expose the standard methods.
 

@@ -1,10 +1,10 @@
 ---
-title: Development Tools
+title: Development Builds
 sidebar:
   order: 3
 ---
 
-# Development Tools
+# Development Builds
 
 Register a locally built executable when it should remain selected during routine
 dotfiles maintenance. The tool's `.tool.ts` continues to describe its managed

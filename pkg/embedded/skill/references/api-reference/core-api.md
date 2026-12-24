@@ -1,4 +1,4 @@
-# API Reference
+# Core API
 
 Reference for the public API available in `@alexgorbatchev/dotfiles`.
 

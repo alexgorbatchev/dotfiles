@@ -9,7 +9,7 @@ description: >-
 author: alexgorbatchev
 metadata:
   created_on: 2026-03-04 19:29
-  last_modified: 2026-12-23 19:58
+  last_modified: 2026-12-23 20:09
   status: current
 ---
 
@@ -54,7 +54,7 @@ Manage downloaded archives with [`dotfiles cache clear`](references/getting-star
 
 For 1Password-backed shell environment secrets (`secret()`), see [Shell Integration](references/api-reference/shell-integration.md#1password-secrets), [Project Configuration](references/configuration/project-configuration.md#secrets), and [`dotfiles secrets`](references/getting-started/cli-reference.md#dotfiles-secrets).
 
-For local builds and bootstrap scripts, read [Development Tools](references/getting-started/tool-dev.md).
+For local builds and bootstrap scripts, read [Development Builds](references/getting-started/tool-dev.md).
 Register development builds through that workflow so maintenance can preserve them.
 
 ## Quick Reference
@@ -107,7 +107,7 @@ Read these based on the task at hand:
 
 - **[make-tool.md](references/make-tool.md)** — Complete guide for creating `.tool.ts` configurations. Read when creating a new tool config or modifying an existing one. Includes tool investigation steps, method selection, examples, and quality checklist.
 
-- **[Development Tools](references/getting-started/tool-dev.md)** — Register local builds, preserve them during maintenance, and return to managed releases.
+- **[Development Builds](references/getting-started/tool-dev.md)** — Register local builds, preserve them during maintenance, and return to managed releases.
 
 - **API Reference** — Public API reference: `defineTool`, `defineConfig`, builder methods, shell configurator methods, `Platform`/`Architecture` enums, utilities (`replaceInFile`, `resolve`, `log`).
   - [core-api.md](references/api-reference/core-api.md)

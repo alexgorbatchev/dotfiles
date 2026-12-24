@@ -1,4 +1,4 @@
-# Hooks
+# Lifecycle Hooks
 
 Hooks allow custom logic at different stages of the installation process.
 

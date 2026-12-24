@@ -10,7 +10,7 @@ This guide covers how to create `.tool.ts` configuration files for your CLI tool
 
 ## Prerequisites
 
-Set up your project configuration first. See Project Configuration for instructions.
+Set up your project configuration first. See [Project Configuration](project-configuration.md) for instructions.
 
 ## Bootstrap Install
 
