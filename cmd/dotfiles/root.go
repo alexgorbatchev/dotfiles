@@ -56,6 +56,37 @@ func (p platformValue) Set(value string) error {
 	return nil
 }
 
+// archTargets are the architectures --arch accepts, under the names
+// utils.NormalizeArch gives them, which are the GOARCH names vm.Target and asset
+// selection work with.
+var archTargets = []string{hostarch.ArchAMD64, hostarch.ArchARM64}
+
+// archValue is the --arch flag. Like --platform it accepts the common spellings of a
+// supported value and stores one canonical name, so that nothing downstream sees
+// another: asset selection scores a name it does not know against no architecture at
+// all, and would pick a build for the wrong one.
+type archValue struct {
+	target *string
+}
+
+func (a archValue) String() string { return *a.target }
+
+func (a archValue) Type() string { return "arch" }
+
+func (a archValue) Set(value string) error {
+	// The empty default means "evaluate against the host".
+	if value == "" {
+		*a.target = ""
+		return nil
+	}
+	target := utils.NormalizeArch(value)
+	if !slices.Contains(archTargets, target) {
+		return fmt.Errorf("unknown architecture %q: accepted values are amd64 (or x86_64, x64) and arm64 (or aarch64)", value)
+	}
+	*a.target = target
+	return nil
+}
+
 // libcTargets are the C libraries --libc accepts. They are the members of the authoring
 // API's Libc enum, which are the values pkg/arch detection reports, so a configuration
 // comparing systemInfo.libc against Libc.Musl sees a match for --libc musl. The flag's
@@ -165,7 +196,7 @@ func init() {
 	rootCmd.PersistentFlags().BoolVar(&trace, "trace", false, "Enable source location tracing in logs")
 	rootCmd.PersistentFlags().StringVar(&logLevel, "log", "default", "Log level (verbose, default, quiet)")
 	rootCmd.PersistentFlags().Var(platformValue{&platform}, "platform", "Target platform (macos, linux, windows; darwin is accepted for macos)")
-	rootCmd.PersistentFlags().StringVar(&arch, "arch", "", "Target architecture (e.g., amd64, arm64)")
+	rootCmd.PersistentFlags().Var(archValue{&arch}, "arch", "Target architecture (amd64, arm64; x86_64 and x64 are accepted for amd64, aarch64 for arm64)")
 	rootCmd.PersistentFlags().Var(libcValue{&libc}, "libc", "Target C library ("+strings.Join(libcTargets, ", ")+")")
 	rootCmd.PersistentFlags().BoolVarP(&verbose, "verbose", "v", false, "Enable verbose logging")
 	rootCmd.PersistentFlags().BoolVarP(&quiet, "quiet", "q", false, "Enable quiet logging")

@@ -590,7 +590,7 @@ The following flags are available on all commands:
 - `--trace`: Enable source location tracing in logs.
 - `--log <level>`: Set log level (`verbose`, `default`, `quiet`).
 - `--platform <os>`: Override target platform (`macos`, `linux`, `windows`; `darwin` is accepted as a spelling of `macos`). Any other value is rejected.
-- `--arch <arch>`: Override target architecture (`amd64`, `arm64`).
+- `--arch <arch>`: Override target architecture (`amd64`, `arm64`; `x86_64` and `x64` are accepted as spellings of `amd64`, `aarch64` of `arm64`). Any other value is rejected.
 - `--libc <libc>`: Override the detected C library (`gnu`, `musl`, `unknown`), which is what [`ctx.systemInfo.libc`](../api-reference/context-api.md#ctxsysteminfo) reports on a Linux target. Off Linux there is no C library to select, so the flag is ignored and `libc` stays `unknown`. Any other value is rejected.
 - `-v, --verbose`: Enable verbose logging.
 - `-q, --quiet`: Enable quiet logging.

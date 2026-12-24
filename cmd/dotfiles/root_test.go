@@ -132,6 +132,58 @@ func TestPlatformFlag(t *testing.T) {
 	}
 }
 
+// --arch takes the common spellings of the supported architectures, and every one of them
+// reaches the loader, and with it asset selection, as the same GOARCH name. Anything else
+// is rejected while the command line is parsed: the configuration named here does not
+// exist, so an error about the value shows that nothing was loaded first.
+func TestArchFlag(t *testing.T) {
+	const accepted = "accepted values are amd64 (or x86_64, x64) and arm64 (or aarch64)"
+	tests := []struct {
+		name       string
+		value      string
+		wantTarget string
+		wantErr    string
+	}{
+		{name: "amd64", value: "amd64", wantTarget: hostarch.ArchAMD64},
+		{name: "x86_64", value: "x86_64", wantTarget: hostarch.ArchAMD64},
+		{name: "x64", value: "x64", wantTarget: hostarch.ArchAMD64},
+		{name: "arm64", value: "arm64", wantTarget: hostarch.ArchARM64},
+		{name: "aarch64", value: "aarch64", wantTarget: hostarch.ArchARM64},
+		{name: "case and spacing are forgiven", value: " AArch64 ", wantTarget: hostarch.ArchARM64},
+		{name: "unsupported architecture", value: "i386", wantErr: accepted},
+		{name: "ambiguous spelling", value: "arm", wantErr: accepted},
+		{name: "blank", value: " ", wantErr: accepted},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			configPath := filepath.Join(findRepoRoot(), "test-project/dotfiles.config.ts")
+			if tt.wantErr != "" {
+				configPath = filepath.Join(t.TempDir(), "absent.config.ts")
+			}
+			out, err := runCommand("--arch", tt.value, "--config", configPath, "shell", "init")
+			if tt.wantErr != "" {
+				if err == nil {
+					t.Fatalf("--arch %q was accepted, output:\n%s", tt.value, out.Combined)
+				}
+				if !strings.Contains(err.Error(), tt.wantErr) || !strings.Contains(err.Error(), strconv.Quote(tt.value)) {
+					t.Errorf("error %q should name the rejected value and the accepted ones", err)
+				}
+				if arch != "" {
+					t.Errorf("a rejected value left arch = %q", arch)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("--arch %q: %v\n%s", tt.value, err, out.Combined)
+			}
+			if arch != tt.wantTarget {
+				t.Errorf("--arch %q reached the loader as %q, want %q", tt.value, arch, tt.wantTarget)
+			}
+		})
+	}
+}
+
 // --libc overrides the detected C library the way --platform overrides the operating
 // system, and takes the spellings the authoring API's Libc enum uses. A value that names
 // no libc is rejected while the command line is parsed, rather than being accepted and
