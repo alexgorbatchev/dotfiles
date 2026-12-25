@@ -35,7 +35,7 @@
     "@dprint/markdown": "^0.31.1",
     "bun-plugin-tailwind": "^0.1.2",
     "dprint": "^0.67.2",
-    "oxfmt": "0.80.0",
+    "oxfmt": "0.82.0",
     "oxlint": "^1.99.0",
     "playwright-core": "1.66.1",
     "tsd": "^0.33.0",
