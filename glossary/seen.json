@@ -125,7 +125,7 @@
     "packages/dashboard/src/client/components/Nav.tsx#<details class=\"w-full": "6fadc79a6b13"
   },
   "N05": {
-    "packages/dashboard/src/client/components/CommandPalette.tsx#<dialog": "077f6e00694c"
+    "packages/dashboard/src/client/components/CommandPalette.tsx#<dialog": "15c189159656"
   },
   "N06": {
     "packages/dashboard/src/client/components/CommandPalette.tsx#{!loading && !error && tools !== null && searchTerm": "9f8c850b5048"

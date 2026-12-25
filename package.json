@@ -30,34 +30,34 @@
     "docs": "bun --cwd packages/docs build"
   },
   "devDependencies": {
-    "@alexgorbatchev/typescript-ai-policy": "github:alexgorbatchev/typescript-ai-policy#d2f30448d37280a4242d76f98aa90fb8ebfeb65a",
-    "@dprint/json": "^0.24.0",
-    "@dprint/markdown": "^0.24.0",
+    "@alexgorbatchev/typescript-ai-policy": "github:alexgorbatchev/typescript-ai-policy#38c4b9138f57c0dcd3ebd7119cb38dc4d5c4e78c",
+    "@dprint/json": "^0.28.3",
+    "@dprint/markdown": "^0.31.1",
     "bun-plugin-tailwind": "^0.1.2",
-    "dprint": "^0.57.4",
-    "oxfmt": "0.68.0",
-    "oxlint": "^1.83.0",
-    "playwright-core": "1.65.2",
+    "dprint": "^0.67.2",
+    "oxfmt": "0.80.0",
+    "oxlint": "^1.99.0",
+    "playwright-core": "1.66.1",
     "tsd": "^0.33.0",
     "typescript": "catalog:typescript"
   },
   "catalog": {
-    "type-fest": "^5.10.0",
-    "zod": "^4.6.5",
-    "tslog": "^5.2.0",
+    "type-fest": "^6.0.3",
+    "zod": "^4.6.7",
+    "tslog": "^5.5.1",
     "dax-sh": "^0.44.1"
   },
   "catalogs": {
     "system": {
-      "@types/bun": "^1.4.2",
-      "@types/node": "^26.6.1",
+      "@types/bun": "^1.5.0",
+      "@types/node": "^26.6.12",
       "@types/semver": "^7.8.0"
     },
     "testing": {
       "@rageltd/bun-test-utils": "^2.0.0"
     },
     "typescript": {
-      "typescript": "7.1.0-beta"
+      "typescript": "7.1.2"
     }
   }
 }

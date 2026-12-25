@@ -1,8 +1,8 @@
-import { type ComponentChildren, type JSX } from "preact";
+import { type ComponentChildren, type HTMLAttributes, type JSX } from "preact";
 
 import { cn } from "../../lib/utils";
 
-type CardProps = JSX.HTMLAttributes<HTMLDivElement> & {
+type CardProps = HTMLAttributes<HTMLDivElement> & {
   children?: ComponentChildren;
 };
 

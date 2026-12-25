@@ -1,5 +1,13 @@
 import { cva, type VariantProps } from "class-variance-authority";
-import { cloneElement, isValidElement, type ComponentChildren, type JSX, type VNode } from "preact";
+import {
+  cloneElement,
+  isValidElement,
+  type ButtonHTMLAttributes,
+  type ComponentChildren,
+  type JSX,
+  type TargetedMouseEvent,
+  type VNode,
+} from "preact";
 
 import { cn } from "../../lib/utils";
 
@@ -34,19 +42,19 @@ const buttonVariants = cva(
   },
 );
 
-type SlottedElementProps = JSX.ButtonHTMLAttributes<HTMLButtonElement> & {
+type SlottedElementProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   href?: string;
   "data-testid"?: string;
   "data-slot"?: string;
 };
 
-type ButtonProps = Omit<JSX.ButtonHTMLAttributes<HTMLButtonElement>, "children"> &
+type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children"> &
   VariantProps<typeof buttonVariants> &
   ({ asChild: true; children: VNode<SlottedElementProps> } | { asChild?: false; children?: ComponentChildren });
 
 interface ISlottedButtonProps {
   child: VNode<SlottedElementProps>;
-  props: JSX.ButtonHTMLAttributes<HTMLButtonElement>;
+  props: ButtonHTMLAttributes<HTMLButtonElement>;
 }
 
 function SlottedButton({ child, props }: ISlottedButtonProps): JSX.Element {
@@ -64,7 +72,7 @@ function SlottedButton({ child, props }: ISlottedButtonProps): JSX.Element {
     "aria-disabled": props.disabled || child.props["aria-disabled"],
     ...(props.disabled && child.type === "a" ? { href: undefined } : {}),
     tabIndex: props.disabled ? -1 : (child.props.tabIndex ?? props.tabIndex),
-    onClick: (event: JSX.TargetedMouseEvent<HTMLButtonElement>) => {
+    onClick: (event: TargetedMouseEvent<HTMLButtonElement>) => {
       if (props.disabled) {
         event.preventDefault();
         return;

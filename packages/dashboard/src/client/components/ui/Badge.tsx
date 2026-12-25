@@ -1,5 +1,5 @@
 import { cva, type VariantProps } from "class-variance-authority";
-import { type ComponentChildren, type JSX } from "preact";
+import { type ComponentChildren, type HTMLAttributes, type JSX } from "preact";
 
 import { cn } from "../../lib/utils";
 
@@ -25,7 +25,7 @@ const badgeVariants = cva(
   },
 );
 
-type BadgeProps = JSX.HTMLAttributes<HTMLDivElement> &
+type BadgeProps = HTMLAttributes<HTMLDivElement> &
   VariantProps<typeof badgeVariants> & {
     children?: ComponentChildren;
   };

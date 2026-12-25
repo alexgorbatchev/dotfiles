@@ -424,16 +424,16 @@ describe("ToolDetail task layout", () => {
     expect(container.querySelector("#source")?.hasAttribute("open")).toBe(false);
     expect(container.querySelector("#readme")?.hasAttribute("open")).toBe(false);
     expect(screen.getByRole("navigation", { name: "Tool sections" }).querySelectorAll("a").length).toBe(6);
-    fireEvent.click(screen.getByRole("link", { name: "Source", exact: true }), { ctrlKey: true });
+    fireEvent.click(screen.getByRole("link", { name: "Source" }), { ctrlKey: true });
     expect(container.querySelector("#source")?.hasAttribute("open")).toBe(false);
-    fireEvent.click(screen.getByRole("link", { name: "Source", exact: true }));
+    fireEvent.click(screen.getByRole("link", { name: "Source" }));
     expect(container.querySelector("#source")?.hasAttribute("open")).toBe(true);
     expect(await screen.findByRole("button", { name: "Copy source path" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("link", { name: "README", exact: true }));
+    fireEvent.click(screen.getByRole("link", { name: "README" }));
     expect(container.querySelector("#readme")?.hasAttribute("open")).toBe(true);
     fireEvent.click(screen.getByRole("link", { name: "Review 1 changed declaration" }));
-    expect(screen.getByRole("link", { name: "Drift", exact: true })).toHaveAttribute("aria-current", "location");
-    const folder = screen.getByRole("button", { name: "config", exact: true });
+    expect(screen.getByRole("link", { name: "Drift" })).toHaveAttribute("aria-current", "location");
+    const folder = screen.getByRole("button", { name: "config" });
     fireEvent.click(folder);
     expect(folder).toHaveAttribute("aria-expanded", "false");
     expect(new URL(window.location.href).searchParams.get("returnTo")).toBe(returnTo);
@@ -463,12 +463,12 @@ describe("ToolDetail task layout", () => {
       </ToolActionsProvider>,
     );
     await waitFor(() => expect(document.getElementById("readme")?.hasAttribute("open")).toBe(true));
-    expect(screen.getByRole("link", { name: "README", exact: true })).toHaveAttribute("aria-current", "location");
+    expect(screen.getByRole("link", { name: "README" })).toHaveAttribute("aria-current", "location");
     window.location.hash = "#history";
     act(() => {
       window.dispatchEvent(new Event("popstate"));
     });
-    expect(screen.getByRole("link", { name: "History", exact: true })).toHaveAttribute("aria-current", "location");
+    expect(screen.getByRole("link", { name: "History" })).toHaveAttribute("aria-current", "location");
     window.location.hash = "#source";
     act(() => {
       window.dispatchEvent(new Event("hashchange"));

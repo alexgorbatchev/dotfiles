@@ -127,6 +127,7 @@ export function CommandPalette({ isOpen, onOpenChange }: ICommandPaletteProps): 
             id={`${id}-input`}
             type="search"
             role="combobox"
+            list={undefined}
             aria-autocomplete="list"
             aria-expanded={isOpen && results.length > 0}
             aria-controls={listId}

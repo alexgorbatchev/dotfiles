@@ -58,13 +58,14 @@ describe("useSectionHash", () => {
   });
 
   test("scrolling to drift updates the hash and preserves query state", async () => {
+    const sections = ["overview", "drift", "source"];
     const overview = document.getElementById("overview")!;
     const drift = document.getElementById("drift")!;
     const source = document.getElementById("source")!;
     spyOn(overview, "getBoundingClientRect").mockReturnValue(new DOMRect(0, -200, 300, 180));
     spyOn(drift, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 20, 300, 300));
     spyOn(source, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 400, 300, 300));
-    const { result, unmount } = renderHook(() => useSectionHash(["overview", "drift", "source"]));
+    const { result, unmount } = renderHook(() => useSectionHash(sections));
     await act(async () => {});
     window.scrollY = 200;
     act(() => {
@@ -82,13 +83,17 @@ describe("useSectionHash", () => {
     });
     await waitFor(() => expect(window.location.hash).toBe(""));
     expect(result.current.activeSection).toBe("overview");
-    act(() => {
+    const requestFrame = spyOn(window, "requestAnimationFrame").mockReturnValue(123);
+    const cancel = spyOn(window, "cancelAnimationFrame").mockImplementation(() => {});
+    try {
       window.dispatchEvent(new Event("scroll"));
-    });
-    const cancel = spyOn(window, "cancelAnimationFrame");
-    unmount();
-    expect(cancel).toHaveBeenCalledTimes(1);
-    cancel.mockRestore();
+      expect(requestFrame).toHaveBeenCalledTimes(1);
+      await act(async () => unmount());
+      expect(cancel).toHaveBeenCalledWith(123);
+    } finally {
+      requestFrame.mockRestore();
+      cancel.mockRestore();
+    }
   });
 
   test("keeps an explicitly chosen bottom anchor until the scroll position changes", async () => {

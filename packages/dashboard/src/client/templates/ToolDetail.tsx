@@ -1,4 +1,4 @@
-import { type JSX } from "preact";
+import { type JSX, type TargetedMouseEvent } from "preact";
 import { useMemo, useState } from "preact/hooks";
 import { File, History, Zap } from "../icons";
 
@@ -112,7 +112,7 @@ export function ToolDetail({ params }: ToolDetailProps): JSX.Element {
 
   const { activeSection, revealSection } = useSectionHash(sectionIds, hasTool);
 
-  function followSection(event: JSX.TargetedMouseEvent<HTMLAnchorElement>, id: string): void {
+  function followSection(event: TargetedMouseEvent<HTMLAnchorElement>, id: string): void {
     if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
       revealSection(id);
     }
