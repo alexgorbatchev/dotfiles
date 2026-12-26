@@ -1,29 +1,50 @@
 name: Deploy Docs and Hosted Installer to GitHub Pages
 
+# CI calls this workflow after its checks pass on main. It has no trigger of its
+# own, so nothing can publish a commit that CI has not tested. Both use the
+# commit of the calling run, so the commit published is the commit tested.
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - "README.md"
-      - ".agents/skills/dotfiles/**"
-      - "pkg/embedded/skill/**"
-      - "packages/docs/**"
-      - "scripts/managed-installer/install.sh"
-      - ".github/workflows/docs.yml"
-  workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
+# Lets a deployment that has started finish; the next one waits for it.
 concurrency:
   group: "pages"
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
+  # Re-running CI for an old commit must not put its site and install script
+  # back over those of a newer commit.
+  check-superseded:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    outputs:
+      superseded: ${{ steps.newer.outputs.superseded }}
+    steps:
+      - name: Look for a newer successful CI run on main
+        id: newer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          # A fork's pull request can come from a branch that is also called main.
+          newer="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&status=success&per_page=100" \
+            --jq "[.workflow_runs[] | select(.event != \"pull_request\" and .run_number > $GITHUB_RUN_NUMBER)] | length")"
+
+          if [[ "$newer" -gt 0 ]]; then
+            echo "::notice::Not publishing $GITHUB_SHA: a newer CI run on main has already published."
+            echo "superseded=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "superseded=false" >> "$GITHUB_OUTPUT"
+          fi
+
   build:
+    needs: check-superseded
+    if: needs.check-superseded.outputs.superseded == 'false'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -32,7 +53,7 @@ jobs:
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version: 1.3.13
+          bun-version: 1.5.0
 
       - name: Setup Node
         uses: actions/setup-node@v7
@@ -57,6 +78,9 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     steps:
       - name: Deploy to GitHub Pages
         id: deployment

@@ -5,17 +5,21 @@ on:
   push:
     branches:
       - main
+  # On main this tests the branch and then publishes it, as a push does.
+  workflow_dispatch:
 
 permissions:
   contents: read
 
-concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   check:
     runs-on: ubuntu-latest
+
+    # On the job rather than the workflow, so a later push cancels checks that
+    # it replaces but not the publishing of a commit that has already passed.
+    concurrency:
+      group: ci-${{ github.workflow }}-${{ github.ref }}
+      cancel-in-progress: true
 
     steps:
       - name: Checkout
@@ -56,3 +60,17 @@ jobs:
       # they see a tree it has not rewritten.
       - name: Run the full release build
         run: just test-build
+
+  # Publishes the documentation site and the hosted install script. It runs for
+  # every push to main, not only those that change published files: a push that
+  # changes none can cancel the checks of one that did, or fix what made them
+  # fail, and must then publish that change.
+  publish-docs:
+    needs: check
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      actions: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/docs.yml

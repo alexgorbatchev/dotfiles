@@ -17,6 +17,13 @@ The canonical source of truth for all documentation is `pkg/embedded/skill/`. `.
 - It rewrites relative markdown links (`.md`) to clean Starlight web routes at build time.
 - It also copies `scripts/managed-installer/install.sh` to `public/install.sh` so the hosted install script is always published from the current tree.
 
+## Publishing
+
+Every push to `main` publishes the site and the install script, after all CI checks pass on that commit. The last job of `.github/workflows/ci.yml` calls `.github/workflows/docs.yml`, which has no trigger of its own.
+
+- To publish without a commit, run `gh workflow run ci.yml --ref main`. It runs the checks first. On any other branch it runs only the checks.
+- Re-running CI for an old commit publishes nothing when a newer run on `main` has succeeded. To undo a published change, revert it.
+
 ## Documentation pages
 
 Starlight renders the pages. `src/starlight/` replaces its header, page title, table of contents and column layout, `src/docs/` holds the browser behavior, and `src/styles/docs.css` the style.
