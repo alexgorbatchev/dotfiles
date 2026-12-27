@@ -14,7 +14,7 @@ export async function typecheckDocs(docsDir = import.meta.dir): Promise<void> {
     const env = { ...process.env, TMPDIR: root, NODE_COMPILE_CACHE: path.join(root, "node-compile-cache") };
     await $`bun sync.ts`.cwd(workspace).env(env).quiet();
     await $`./node_modules/.bin/astro sync`.cwd(workspace).env(env).quiet();
-    await $`../../node_modules/.bin/tsc -p tsconfig.json`.cwd(workspace).env(env).quiet();
+    await $`${process.execPath} check --no-script -p tsconfig.json`.cwd(workspace).env(env).quiet();
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

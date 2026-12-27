@@ -30,13 +30,11 @@
     "docs": "bun --cwd packages/docs build"
   },
   "devDependencies": {
-    "@alexgorbatchev/typescript-ai-policy": "github:alexgorbatchev/typescript-ai-policy#38c4b9138f57c0dcd3ebd7119cb38dc4d5c4e78c",
+    "@alexgorbatchev/typescript-ai-policy": "github:alexgorbatchev/typescript-ai-policy#c89246c09538b25e177d9184fa3a92d932f66615",
     "@dprint/json": "^0.28.3",
     "@dprint/markdown": "^0.31.1",
     "bun-plugin-tailwind": "^0.1.2",
     "dprint": "^0.67.2",
-    "oxfmt": "0.82.0",
-    "oxlint": "^1.99.0",
     "playwright-core": "1.66.1",
     "tsd": "^0.33.0",
     "typescript": "catalog:typescript"

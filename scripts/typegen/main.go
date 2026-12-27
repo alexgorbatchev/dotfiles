@@ -61,8 +61,8 @@ func generateTypes(outputPath string) error {
 		_ = os.WriteFile(outputPath, []byte(updated), 0644)
 	}
 
-	// Format generated TypeScript file with oxfmt
-	cmd := exec.Command("bun", "--bun", "oxfmt", outputPath)
+	// Format generated TypeScript file with Bun's formatter
+	cmd := exec.Command("bun", "fmt", "--no-script", "--ignore-unknown", "--no-error-on-unmatched-pattern", outputPath)
 	_ = cmd.Run()
 	return nil
 }

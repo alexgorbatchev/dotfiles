@@ -119,7 +119,7 @@ Monorepo for `@alexgorbatchev/dotfiles`. Go implementation (`pkg/`, `cmd/dotfile
 - Always: run `bun check` before declaring work complete.
 - Always: verify that every release actually produces and uploads all compiled release binary assets via `gh release view vX.Y.Z --json assets`.
 - Ask first: public API or CLI behavior changes, dependency additions or removals, `.github/workflows/*` changes, release or publish logic updates, package version bumps.
-- Always: typecheck with `tsc` from `typescript` 7. TypeScript 7 is released, so the native compiler ships as `tsc` in the `typescript` package; the `@typescript/native-preview` package and its `tsgo` binary were the pre-release form and are gone.
+- Always: lint with `bun lint`, format with `bun fmt` and typecheck with `bun check` (Bun 1.5.0 or newer), through `just lint`, `just fix` and `just typecheck`. Recipes pass `--no-script`, because a `package.json` script of the same name would otherwise run instead of the built-in. `typescript` 7 stays a dependency for ts-unused and for the native `tsc` that the `tool validate` tests run.
 - Never: hand-edit `.dist/` or `test-project/.generated/`; bypass Go abstractions with raw `node:fs` or `fetch`; commit compiled Go binaries.
 
 ## References

@@ -62,16 +62,16 @@ lint:
     @unformatted="$(gofmt -l cmd pkg scripts tests)"; if [ -n "$unformatted" ]; then echo "gofmt needed:"; echo "$unformatted"; exit 1; fi
     go vet ./...
     go test ./pkg/orchestrator -run '^TestTrackedHookBoundary$'
-    bun --bun oxfmt --check .
+    bun fmt --no-script --check .
     cd test-project && ../node_modules/.bin/dprint check --config .dprint.json .
-    bun --bun oxlint .
+    bun lint --no-script --deny-warnings .
 
 # Auto-fix formatting and linting
 fix:
     gofmt -w cmd pkg scripts tests
-    bun --bun oxfmt .
+    bun fmt --no-script .
     cd test-project && ../node_modules/.bin/dprint fmt --config .dprint.json .
-    bun --bun oxlint --fix .
+    bun lint --no-script --fix .
 
 # Report unused TypeScript exports, properties and files
 # Run via bun: ts-unused ships ESM with extensionless relative imports, which Node cannot resolve.
@@ -82,7 +82,7 @@ unused:
 # against the generated declarations in .dist (produced by `just prepare`).
 # The docs site syncs content and Astro types in an owned copy before checking them.
 typecheck:
-    ./node_modules/.bin/tsc -p tsconfig.json
+    bun check --no-script -p tsconfig.json
     go run scripts/build/main.go --type-tests
     just _test bun bun packages/docs/typecheck.ts
 
