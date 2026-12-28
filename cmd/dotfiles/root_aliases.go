@@ -34,7 +34,7 @@ var rootUpdateCmd = &cobra.Command{
 	Use:               "update [tool...]",
 	Aliases:           []string{"u"},
 	Short:             "Upgrade tools to their latest available release (shortcut for tool update)",
-	Args:              cobra.ArbitraryArgs,
+	Args:              updateArgs,
 	ValidArgsFunction: completeToolNames,
 	Hidden:            true,
 	RunE:              toolUpdateCmd.RunE,
@@ -58,8 +58,7 @@ func init() {
 	rootInstallCmd.Flags().Bool("shim-mode", false, "Quiet installation mode for shims")
 	rootInstallCmd.Flags().BoolP("force", "f", false, "Force installation even if already installed")
 
-	rootUpdateCmd.Flags().Bool("shim-mode", false, "Used by shims running @update: report the outcome without progress output")
-	rootUpdateCmd.Flags().BoolP("force", "f", false, "Force re-download and re-installation even if already up to date")
+	addUpdateFlags(rootUpdateCmd)
 
 	rootCmd.AddCommand(rootGenerateCmd)
 	rootCmd.AddCommand(rootPullCmd)

@@ -6,7 +6,10 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"strings"
+	"text/tabwriter"
 
+	"github.com/alexgorbatchev/dotfiles/pkg/cliout"
 	"github.com/alexgorbatchev/dotfiles/pkg/config"
 	"github.com/alexgorbatchev/dotfiles/pkg/devtools"
 	"github.com/alexgorbatchev/dotfiles/pkg/installer"
@@ -180,10 +183,100 @@ func applyBatchUpdate(ctx context.Context, services *Services, toolLogs updateLo
 	return nil
 }
 
+// selectUpdates asks which updates to install. Tests replace it, since go test never
+// runs on a terminal.
+var selectUpdates = cliout.MultiSelect
+
+// updateArgs accepts any tool names, except with --interactive, whose menu is what names
+// the tools.
+func updateArgs(cmd *cobra.Command, args []string) error {
+	if interactive, _ := cmd.Flags().GetBool("interactive"); interactive && len(args) > 0 {
+		return errors.New("--interactive chooses the tools from a menu and takes no tool names")
+	}
+	return nil
+}
+
+// addUpdateFlags declares the flags of tool update on cmd, which is it or its root alias.
+func addUpdateFlags(cmd *cobra.Command) {
+	cmd.Flags().Bool("shim-mode", false, "Used by shims running @update: report the outcome without progress output")
+	cmd.Flags().BoolP("force", "f", false, "Force re-download and re-installation even if already up to date")
+	cmd.Flags().BoolP("interactive", "i", false, "Choose which available updates to install from a menu")
+	cmd.MarkFlagsMutuallyExclusive("interactive", "force")
+	cmd.MarkFlagsMutuallyExclusive("interactive", "shim-mode")
+}
+
+// availableUpdate is a tool the interactive menu offers and the plan that updates it.
+type availableUpdate struct {
+	tool *config.ToolConfig
+	plan orchestrator.UpdatePlan
+}
+
+// updateMenuRows describes each update on a line of its own, in aligned columns.
+func updateMenuRows(updates []availableUpdate) []string {
+	var sb strings.Builder
+	w := tabwriter.NewWriter(&sb, 0, 0, 2, ' ', 0)
+	for i, u := range updates {
+		if i > 0 {
+			fmt.Fprintln(w)
+		}
+		fmt.Fprintf(w, "%s\t%s -> %s\t%s", u.tool.Name, u.plan.InstalledVersion, u.plan.LatestVersion, u.tool.InstallationMethod)
+	}
+	w.Flush() // A strings.Builder never fails a write.
+	return strings.Split(sb.String(), "\n")
+}
+
+// updateInteractively checks every tool as updating everything does, then installs the
+// available updates the user picks from a menu. A tool that cannot be checked or updated
+// is logged with the cause and fails the command once the others are done.
+func updateInteractively(ctx context.Context, cmd *cobra.Command, services *Services, devStore *devtools.Store, logs updateLogs) error {
+	var updates []availableUpdate
+	var result error
+	for i, tool := range services.ToolConfigs {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		toolLogs := logs.withTag(tool.Name)
+		toolLogs.progress.Info(logger.Message(fmt.Sprintf("Checking (%d/%d)...", i+1, len(services.ToolConfigs))))
+		plan, err := planBatchUpdate(ctx, services, devStore, toolLogs, tool, false)
+		if err != nil {
+			result = err
+		} else if plan != nil {
+			updates = append(updates, availableUpdate{tool: tool, plan: *plan})
+		}
+	}
+	if len(updates) == 0 {
+		logs.report.Info("No updates available")
+		return result
+	}
+
+	selected, err := selectUpdates(ctx, cmd.InOrStdin(), cmd.ErrOrStderr(), "Select tools to update", updateMenuRows(updates))
+	if errors.Is(err, cliout.ErrCancelled) {
+		logs.report.Info("Update cancelled")
+		return result
+	}
+	if err != nil {
+		return fmt.Errorf("selecting updates: %w", err)
+	}
+	if len(selected) == 0 {
+		logs.report.Info("No tools selected")
+		return result
+	}
+	for _, i := range selected {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		u := updates[i]
+		if err := applyBatchUpdate(ctx, services, logs.withTag(u.tool.Name), u.tool, u.plan); err != nil {
+			result = err
+		}
+	}
+	return result
+}
+
 var toolUpdateCmd = &cobra.Command{
 	Use:               "update [tool...]",
 	Aliases:           []string{"u"},
-	Args:              cobra.ArbitraryArgs,
+	Args:              updateArgs,
 	Short:             "Upgrade tools to their latest available release",
 	ValidArgsFunction: completeToolNames,
 	Long: `Evaluates tool versions and updates software packages if newer versions are available.
@@ -191,6 +284,9 @@ var toolUpdateCmd = &cobra.Command{
 When run without arguments, checks all installed tools for updates and installs newer versions if available. When one or more tool names are provided, checks and updates only those tools if they are currently installed. Uninstalled and disabled tools are skipped when batch updating. A tool whose configuration pins a version, with .version() or a version install parameter, is never updated, even with --force; set that version to "latest" to enable updates. An update check whose upstream query fails is not bypassed by --force: a named tool's update fails, and updating everything reports the failure and moves on to the next tool without reinstalling it, then exits non-zero, as it does after any tool it could not update; "dotfiles tool install --force <tool>" reinstalls without checking.`,
 	Example: `  # Update all installed tools
   dotfiles tool update
+
+  # Choose which available updates to install
+  dotfiles tool update --interactive
 
   # Update a specific installed tool
   dotfiles tool update ripgrep
@@ -202,6 +298,10 @@ When run without arguments, checks all installed tools for updates and installs 
 		shimMode, _ := cmd.Flags().GetBool("shim-mode")
 		if shimMode {
 			logLevel = "quiet"
+		}
+		interactive, _ := cmd.Flags().GetBool("interactive")
+		if interactive && (cliout.IsAgentMode() || !stdioIsTerminal(cmd.InOrStdin(), cmd.ErrOrStderr())) {
+			return errors.New("--interactive needs an interactive terminal; name the tools to update instead")
 		}
 		force, _ := cmd.Flags().GetBool("force")
 		if force {
@@ -219,6 +319,10 @@ When run without arguments, checks all installed tools for updates and installs 
 		logs := newUpdateLogs(log, cmd.ErrOrStderr(), shimMode)
 		devStore := devtools.New(services.FS, services.ProjectConfig.Paths.DevToolsDir)
 		logs.progress.Info("Evaluating versions and checking for updates...")
+
+		if interactive {
+			return updateInteractively(ctx, cmd, services, devStore, logs)
+		}
 
 		if len(args) == 0 {
 			logs.progress.Info(logger.Message("Checking all configured tools for updates..."))
@@ -322,6 +426,5 @@ When run without arguments, checks all installed tools for updates and installs 
 }
 
 func init() {
-	toolUpdateCmd.Flags().Bool("shim-mode", false, "Used by shims running @update: report the outcome without progress output")
-	toolUpdateCmd.Flags().BoolP("force", "f", false, "Force re-download and re-installation even if already up to date")
+	addUpdateFlags(toolUpdateCmd)
 }
