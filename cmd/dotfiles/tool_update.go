@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -96,6 +97,89 @@ func announceUpdate(toolLog *logger.Logger, tool *config.ToolConfig, plan orches
 	toolLog.Info(msg)
 }
 
+// planBatchUpdate answers what updating everything does for tool: the plan to reinstall
+// it, or nil when update leaves it alone. Only a disabled tool (as install and check skip
+// it), a tool with no installation method, which has nothing to update, or one with no
+// installation record is left alone without a word; any other reason is logged. A tool
+// that cannot be checked is logged with the cause and answered with ErrSilent.
+func planBatchUpdate(ctx context.Context, services *Services, devStore *devtools.Store, toolLogs updateLogs, tool *config.ToolConfig, force bool) (*orchestrator.UpdatePlan, error) {
+	dev, err := devStore.Lookup(tool.Name)
+	if err != nil {
+		toolLogs.report.Error(logger.Message(err.Error()))
+		return nil, ErrSilent
+	}
+	if dev != nil {
+		toolLogs.report.Info("Preserving development override; use tool dev off to resume managed updates")
+		return nil, nil
+	}
+	if tool.Disabled || tool.InstallationMethod == "" {
+		return nil, nil
+	}
+	installed, err := services.Registry.GetToolInstallation(ctx, tool.Name)
+	if err != nil {
+		toolLogs.report.Error(installationReadFailed(err))
+		return nil, ErrSilent
+	}
+	if installed == nil {
+		return nil, nil
+	}
+
+	if !tool.UpdateCheckEnabled() {
+		toolLogs.report.Info(logger.Message("Skipping update: update checks are disabled in configuration"))
+		return nil, nil
+	}
+
+	if refusePinned(toolLogs.report, tool) {
+		return nil, nil
+	}
+
+	// The load rejects a method no installer handles, so a lookup that fails
+	// here is an internal error, as in tool check.
+	inst, err := services.Installers.Get(tool.InstallationMethod)
+	if err != nil {
+		toolLogs.report.Error(logger.Message(fmt.Sprintf("getting installer for %q: %v", tool.Name, err)))
+		return nil, ErrSilent
+	}
+
+	toolDestDir := filepath.Join(services.ProjectConfig.Paths.BinariesDir, tool.Name, "current")
+	configureInstallerForUpdate(inst, toolDestDir, services.ProjectConfig)
+
+	// A failed check is not bypassed by --force, as for a named tool.
+	res, err := inst.CheckUpdate(ctx, tool)
+	plan, err := orchestrator.PlanUpdate(tool, installed.Version, res, err, force)
+	if err != nil {
+		toolLogs.report.Error(updateCheckFailed(err))
+		return nil, ErrSilent
+	}
+
+	// Unlike updating one named tool, updating everything does not reinstall a
+	// tool nothing could check unless --force asks for it.
+	if plan.Status == orchestrator.CheckStatusUnsupported && !force {
+		toolLogs.report.Warn(logger.Message(orchestrator.UpdateCheckUnsupportedMessage(tool)))
+		return nil, nil
+	}
+	if !plan.Reinstall() {
+		if plan.Status == orchestrator.CheckStatusAheadOfLatest {
+			toolLogs.report.Info(logger.Message(orchestrator.AheadOfLatestMessage(plan.InstalledVersion, plan.LatestVersion)))
+		}
+		return nil, nil
+	}
+	return &plan, nil
+}
+
+// applyBatchUpdate reinstalls tool as plan says and logs what became of it. A failed
+// reinstall is logged with the cause and answered with ErrSilent.
+func applyBatchUpdate(ctx context.Context, services *Services, toolLogs updateLogs, tool *config.ToolConfig, plan orchestrator.UpdatePlan) error {
+	announceUpdate(toolLogs.report, tool, plan)
+	recorded, err := services.Orchestrator.ApplyUpdate(ctx, tool, services.ProjectConfig, plan)
+	if err != nil {
+		toolLogs.report.Error(logger.Message(fmt.Sprintf("Updating%s failed: %v", plan.TargetDescription(), err)))
+		return ErrSilent
+	}
+	toolLogs.report.Info(logger.Message(plan.Completion(recorded)))
+	return nil
+}
+
 var toolUpdateCmd = &cobra.Command{
 	Use:               "update [tool...]",
 	Aliases:           []string{"u"},
@@ -139,88 +223,19 @@ When run without arguments, checks all installed tools for updates and installs 
 		if len(args) == 0 {
 			logs.progress.Info(logger.Message("Checking all configured tools for updates..."))
 			failed := false
-			// Only a disabled tool (as install and check skip it), a tool with no
-			// installation method, which has nothing to update, or one with no
-			// installation record is skipped without a word. Every other tool this
-			// cannot update is reported with the cause, and the run goes on with the next
-			// tool; the command then fails.
+			// A tool this cannot update is reported with the cause, and the run goes on
+			// with the next tool; the command then fails.
 			for _, targetTool := range services.ToolConfigs {
 				if err := ctx.Err(); err != nil {
 					return err
 				}
 				toolLogs := logs.withTag(targetTool.Name)
-				dev, err := devStore.Lookup(targetTool.Name)
+				plan, err := planBatchUpdate(ctx, services, devStore, toolLogs, targetTool, force)
+				if err == nil && plan != nil {
+					err = applyBatchUpdate(ctx, services, toolLogs, targetTool, *plan)
+				}
 				if err != nil {
-					toolLogs.report.Error(logger.Message(err.Error()))
 					failed = true
-					continue
-				}
-				if dev != nil {
-					toolLogs.report.Info("Preserving development override; use tool dev off to resume managed updates")
-					continue
-				}
-				if targetTool.Disabled || targetTool.InstallationMethod == "" {
-					continue
-				}
-				installed, err := services.Registry.GetToolInstallation(ctx, targetTool.Name)
-				if err != nil {
-					toolLogs.report.Error(installationReadFailed(err))
-					failed = true
-					continue
-				}
-				if installed == nil {
-					continue
-				}
-
-				if !targetTool.UpdateCheckEnabled() {
-					toolLogs.report.Info(logger.Message("Skipping update: update checks are disabled in configuration"))
-					continue
-				}
-
-				if refusePinned(toolLogs.report, targetTool) {
-					continue
-				}
-
-				// The load rejects a method no installer handles, so a lookup that fails
-				// here is an internal error, as in tool check.
-				inst, err := services.Installers.Get(targetTool.InstallationMethod)
-				if err != nil {
-					toolLogs.report.Error(logger.Message(fmt.Sprintf("getting installer for %q: %v", targetTool.Name, err)))
-					failed = true
-					continue
-				}
-
-				toolDestDir := filepath.Join(services.ProjectConfig.Paths.BinariesDir, targetTool.Name, "current")
-				configureInstallerForUpdate(inst, toolDestDir, services.ProjectConfig)
-
-				// A failed check is not bypassed by --force, as for a named tool.
-				res, err := inst.CheckUpdate(ctx, targetTool)
-				plan, err := orchestrator.PlanUpdate(targetTool, installed.Version, res, err, force)
-				if err != nil {
-					toolLogs.report.Error(updateCheckFailed(err))
-					failed = true
-					continue
-				}
-
-				// Unlike updating one named tool, updating everything does not reinstall a
-				// tool nothing could check unless --force asks for it.
-				if plan.Status == orchestrator.CheckStatusUnsupported && !force {
-					toolLogs.report.Warn(logger.Message(orchestrator.UpdateCheckUnsupportedMessage(targetTool)))
-					continue
-				}
-				if !plan.Reinstall() && plan.Status == orchestrator.CheckStatusAheadOfLatest {
-					toolLogs.report.Info(logger.Message(orchestrator.AheadOfLatestMessage(plan.InstalledVersion, plan.LatestVersion)))
-					continue
-				}
-				if plan.Reinstall() {
-					announceUpdate(toolLogs.report, targetTool, plan)
-					recorded, err := services.Orchestrator.ApplyUpdate(ctx, targetTool, services.ProjectConfig, plan)
-					if err != nil {
-						toolLogs.report.Error(logger.Message(fmt.Sprintf("Updating%s failed: %v", plan.TargetDescription(), err)))
-						failed = true
-						continue
-					}
-					toolLogs.report.Info(logger.Message(plan.Completion(recorded)))
 				}
 			}
 			// Every failure was logged where it happened, so main only sets the exit
