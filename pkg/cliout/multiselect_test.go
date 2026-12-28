@@ -43,3 +43,18 @@ func TestMultiSelect(t *testing.T) {
 		}
 	})
 }
+
+func TestMenuFormShowsEveryOption(t *testing.T) {
+	all := []string{"bat", "fd", "fzf", "ripgrep"}
+	for n := 1; n <= len(all); n++ {
+		var selected []int
+		form := menuForm("Pick", all[:n], &selected).WithWidth(80)
+		form.Init()
+		view := form.View()
+		for _, want := range append([]string{"Pick", "ctrl+c cancel"}, all[:n]...) {
+			if !strings.Contains(view, want) {
+				t.Errorf("menu of %d options does not show %q:\n%s", n, want, view)
+			}
+		}
+	}
+}
