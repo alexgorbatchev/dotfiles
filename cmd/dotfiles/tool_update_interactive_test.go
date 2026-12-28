@@ -86,6 +86,26 @@ func TestUpdateCommand_Interactive(t *testing.T) {
 		mustNotContain(t, "stderr", out.Stderr, "[alpha] Successfully")
 	})
 
+	// A version detected without a versionRegex is everything the tool printed.
+	t.Run("a multiline version keeps its row and the picks after it", func(t *testing.T) {
+		p := project(t, tsTools{"alpha": tool(repoNewer), "longer-name": tool(repoNewer)},
+			map[string]string{"alpha": "0.1.0\nbuilt\ttoday", "longer-name": "v0.2.0"})
+		rows := stubUpdateMenu(t, []int{1}, nil)
+		out, err := p.run("tool", "update", "-i")
+		if err != nil {
+			t.Fatalf("tool update -i: %v\n%s", err, out.Combined)
+		}
+		want := []string{
+			"alpha        0.1.0 built today -> v9.9.9  github-release",
+			"longer-name  v0.2.0 -> v9.9.9             github-release",
+		}
+		if !slices.Equal(*rows, want) {
+			t.Fatalf("menu = %q, want %q", *rows, want)
+		}
+		mustContain(t, "stderr", out.Stderr, "[longer-name] Successfully updated to version v9.9.9")
+		mustNotContain(t, "stderr", out.Stderr, "[alpha] Successfully")
+	})
+
 	t.Run("a failed check still opens the menu and fails the command", func(t *testing.T) {
 		p := project(t, tsTools{"alpha": tool(repoNewer), "check-fails": tool(repoMissing)},
 			map[string]string{"alpha": "v0.1.0", "check-fails": "v0.1.0"})

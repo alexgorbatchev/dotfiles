@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"text/tabwriter"
+	"unicode"
 
 	"github.com/alexgorbatchev/dotfiles/pkg/cliout"
 	"github.com/alexgorbatchev/dotfiles/pkg/config"
@@ -211,6 +212,14 @@ type availableUpdate struct {
 	plan orchestrator.UpdatePlan
 }
 
+// menuCell keeps s in its own cell and row: a recorded version can be anything a tool
+// printed, so each run of whitespace and control characters becomes one space.
+func menuCell(s string) string {
+	return strings.Join(strings.FieldsFunc(s, func(r rune) bool {
+		return unicode.IsSpace(r) || unicode.IsControl(r)
+	}), " ")
+}
+
 // updateMenuRows describes each update on a line of its own, in aligned columns.
 func updateMenuRows(updates []availableUpdate) []string {
 	var sb strings.Builder
@@ -219,7 +228,7 @@ func updateMenuRows(updates []availableUpdate) []string {
 		if i > 0 {
 			fmt.Fprintln(w)
 		}
-		fmt.Fprintf(w, "%s\t%s -> %s\t%s", u.tool.Name, u.plan.InstalledVersion, u.plan.LatestVersion, u.tool.InstallationMethod)
+		fmt.Fprintf(w, "%s\t%s -> %s\t%s", menuCell(u.tool.Name), menuCell(u.plan.InstalledVersion), menuCell(u.plan.LatestVersion), menuCell(u.tool.InstallationMethod))
 	}
 	w.Flush() // A strings.Builder never fails a write.
 	return strings.Split(sb.String(), "\n")
