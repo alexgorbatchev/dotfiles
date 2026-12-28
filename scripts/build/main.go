@@ -455,9 +455,9 @@ const bytesPerMiB = 1024 * 1024
 // release binary (a heavy dependency pulled in by mistake, an asset embedded twice),
 // not a cap on the binary. Ordinary growth from normal changes is handled by raising
 // it. It is set to the largest release target's size plus roughly 10% headroom:
-// darwin/amd64 measured 30,216,288 bytes (28.82 MiB) at 3.2.3, and 32 MiB leaves
-// 3.18 MiB (11.0%) above it.
-const maxBinarySizeBytes int64 = 32 * bytesPerMiB
+// darwin/amd64 measured 32,528,032 bytes (31.02 MiB) once charm.land/huh/v2 was added
+// for the interactive update menu, and 34 MiB leaves 2.98 MiB (9.6%) above it.
+const maxBinarySizeBytes int64 = 34 * bytesPerMiB
 
 // releaseTarget is one platform the release build compiles a binary for.
 type releaseTarget struct {
