@@ -263,8 +263,14 @@ func IsNonBinaryAsset(assetName string) bool {
 	return IsDataAsset(assetName) || matchesAny(auxiliaryAssetPatterns, assetName)
 }
 
-var androidVariantPattern = regexp.MustCompile(`(?i)(^|[^a-z0-9])android([^a-z0-9]|$)`)
+// androidVariantPattern matches "android" only as a qualifier behind the Linux platform,
+// as in bun-linux-x64-android.zip or tool-aarch64-linux-android.tar.gz. Anywhere else it
+// is part of the tool's name (android-fleet_1.0.0_linux_amd64.tar.gz). An Android asset
+// that does not mention Linux needs no exclusion here: the system pattern rejects it.
+var androidVariantPattern = regexp.MustCompile(`(?i)linux(.*[^a-z0-9])?android([^a-z0-9]|$)`)
 
+// IsAndroidTargetedLinuxAsset reports whether assetName is a Linux build that runs only on
+// Android's C library.
 func IsAndroidTargetedLinuxAsset(assetName string) bool {
 	return androidVariantPattern.MatchString(assetName)
 }

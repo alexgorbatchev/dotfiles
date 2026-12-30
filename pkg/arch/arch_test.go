@@ -408,6 +408,15 @@ func TestMatchesArchitecture(t *testing.T) {
 		if MatchesArchitecture("bun-linux-x64-android-baseline.zip", linuxX64Regex) {
 			t.Errorf("Should not match Android targeted asset on Linux")
 		}
+		if MatchesArchitecture("myapp-x86_64-linux-android.tar.gz", linuxX64Regex) {
+			t.Errorf("Should not match an Android target triple on Linux")
+		}
+	})
+
+	t.Run("matches a tool with Android in its name", func(t *testing.T) {
+		if !MatchesArchitecture("android-fleet_0.1.2_linux_amd64.tar.gz", linuxX64Regex) {
+			t.Errorf("Expected match for android-fleet_0.1.2_linux_amd64.tar.gz")
+		}
 	})
 
 	t.Run("does not match wrong system or wrong cpu", func(t *testing.T) {
@@ -593,6 +602,20 @@ func TestSelectBestMatch(t *testing.T) {
 		got := SelectBestMatch(assets, sys)
 		if got != "bun-linux-x64-baseline.zip" {
 			t.Errorf("SelectBestMatch = %q, want bun-linux-x64-baseline.zip", got)
+		}
+	})
+
+	t.Run("select the Linux asset of a tool with Android in its name", func(t *testing.T) {
+		sys := SystemInfo{OS: OSLinux, Arch: ArchAMD64, Libc: LibcGnu}
+		assets := []string{
+			"android-fleet_0.1.2_darwin_arm64.tar.gz",
+			"android-fleet_0.1.2_linux_amd64.tar.gz",
+			"android-fleet_0.1.2_linux_arm64.tar.gz",
+			"checksums.txt",
+		}
+		got := SelectBestMatch(assets, sys)
+		if got != "android-fleet_0.1.2_linux_amd64.tar.gz" {
+			t.Errorf("SelectBestMatch = %q, want android-fleet_0.1.2_linux_amd64.tar.gz", got)
 		}
 	})
 
