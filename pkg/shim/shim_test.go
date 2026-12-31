@@ -60,7 +60,7 @@ USAGE_MARKER_PATH=last-used.used
 # Prevent self-referential infinite loops
 shim_self_path="${BASH_SOURCE[0]:-$0}"
 if [ -n "${TOOL_EXECUTABLE:-}" ]; then
-  if [ "$TOOL_EXECUTABLE" = "$shim_self_path" ] || [ "$(readlink -f "$TOOL_EXECUTABLE" 2>/dev/null)" = "$(readlink -f "$shim_self_path" 2>/dev/null)" ]; then
+  if [ "$TOOL_EXECUTABLE" = "$shim_self_path" ] || [ "$TOOL_EXECUTABLE" -ef "$shim_self_path" ]; then
     echo "Error: $TOOL_NAME shim is self-referential ($TOOL_EXECUTABLE). Aborting to prevent infinite loop." >&2
     exit 1
   fi
@@ -642,6 +642,54 @@ func TestDevelopmentShimNeverInstallsMissingPayload(t *testing.T) {
 	}
 }
 
+// A shim runs under whatever PATH invokes it, so its self-reference guard must
+// work without external commands and still catch every alias of the shim.
+func TestShimSelfReferenceGuardWithoutExternalCommands(t *testing.T) {
+	bash, err := osexec.LookPath("bash")
+	if err != nil {
+		t.Skip("bash is unavailable")
+	}
+	for _, tt := range []struct {
+		name    string
+		link    func(shimPath, binary string) error
+		refused bool
+	}{
+		{name: "distinct executable runs", link: func(_, binary string) error {
+			return os.WriteFile(binary, []byte("#!"+bash+"\necho ran\n"), 0700)
+		}},
+		{name: "symlink to the shim is refused", link: os.Symlink, refused: true},
+		{name: "hard link to the shim is refused", link: os.Link, refused: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := t.TempDir()
+			binary := filepath.Join(dir, "target")
+			shimPath := filepath.Join(dir, "shim")
+			cfg := Config{ToolName: "example", BinaryName: "target", BinaryPath: binary, BashPath: bash, CliArgs: []string{filepath.Join(dir, "unused-cli")}, ConfigFilePath: filepath.Join(dir, "config.ts"), UsageMarkerPath: filepath.Join(dir, "usage")}
+			if err := NewGenerator(fs.NewOSFS()).Generate(shimPath, cfg); err != nil {
+				t.Fatal(err)
+			}
+			if err := tt.link(shimPath, binary); err != nil {
+				t.Fatal(err)
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			defer cancel()
+			cmd := osexec.CommandContext(ctx, shimPath)
+			cmd.Env = []string{"PATH=" + dir}
+			out, err := cmd.CombinedOutput()
+			if !tt.refused {
+				if err != nil || string(out) != "ran\n" {
+					t.Fatalf("shim did not run its executable: %q, %v", out, err)
+				}
+				return
+			}
+			want := "Error: example shim is self-referential (" + binary + "). Aborting to prevent infinite loop.\n"
+			if exit, ok := err.(*osexec.ExitError); !ok || exit.ExitCode() != 1 || string(out) != want {
+				t.Fatalf("self-referential shim was not refused: %q, %v", out, err)
+			}
+		})
+	}
+}
+
 func TestShimUsageMarkerPreservesToolExecution(t *testing.T) {
 	bash, err := osexec.LookPath("bash")
 	if err != nil {
@@ -682,9 +730,7 @@ printf 'stdin:<%s>\n' "$input"
 printf 'target stderr\n' >&2
 exit 23
 `)
-			// The recursion guard is independent of usage recording.
-			write(filepath.Join(dir, "readlink"), "printf '%s\\n' \"$2\"\n")
-			for _, command := range []string{"date", "touch", "stat"} {
+			for _, command := range []string{"date", "touch", "stat", "readlink"} {
 				write(filepath.Join(dir, command), "printf 'called\\n' >> \"$DOTFILES_TEST_COMMAND_CALLS\"\nexit 99\n")
 			}
 			if tt.noclobber {
