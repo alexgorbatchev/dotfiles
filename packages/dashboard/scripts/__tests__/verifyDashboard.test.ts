@@ -2,7 +2,7 @@ import assert from "node:assert";
 import { chmod, mkdir, mkdtemp, readdir, rm, stat } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import type { Subprocess } from "bun";
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { verifyDashboard } from "../verifyDashboard";
 
 type BrowserCall = {
@@ -13,6 +13,10 @@ type BrowserCall = {
   launchArgs: string | null;
 };
 const repoRoot = resolve(import.meta.dir, "../../../..");
+// These tests start real processes, which can take seconds on a busy machine.
+// Deadlines only bound a hang, so they are far longer than an idle run needs.
+const DEADLINE_MS = 15_000;
+setDefaultTimeout(60_000);
 let sandbox: string;
 let fixtureDaemon: Subprocess<"ignore", "ignore", "ignore"> | undefined;
 
@@ -60,10 +64,10 @@ function options(mode = "success") {
       AGENT_BROWSER_SESSION: "unrelated-user-session",
       AGENT_BROWSER_ARGS: "--no-sandbox",
     },
-    startupTimeoutMs: 2000,
-    commandTimeoutMs: 2000,
-    // Closing a session starts a process, which takes longer than 100 ms on a busy machine.
-    shutdownTimeoutMs: 1000,
+    startupTimeoutMs: DEADLINE_MS,
+    commandTimeoutMs: DEADLINE_MS,
+    // Tests that ignore graceful shutdown wait this long before the kill.
+    shutdownTimeoutMs: 3000,
   };
 }
 
@@ -85,7 +89,7 @@ async function assertStopped(): Promise<void> {
 }
 
 async function waitForFile(path: string): Promise<void> {
-  const deadline = Date.now() + 2000;
+  const deadline = Date.now() + DEADLINE_MS;
   while (!(await Bun.file(path).exists())) {
     assert(Date.now() < deadline, `Timed out waiting for ${path}`);
     await Bun.sleep(10);
@@ -146,7 +150,7 @@ describe("dashboard verifier lifecycle", () => {
   });
 
   test("times out startup with stderr and joins the child", async () => {
-    await expect(verifyDashboard({ ...options("startup-hang"), startupTimeoutMs: 1000 })).rejects.toThrow(
+    await expect(verifyDashboard({ ...options("startup-hang"), startupTimeoutMs: 5000 })).rejects.toThrow(
       "fixture still loading configuration",
     );
     const pid = Number(await Bun.file(join(sandbox, "server-pid")).text());
@@ -169,7 +173,7 @@ describe("dashboard verifier lifecycle", () => {
   });
 
   test("waits for the browser daemon to finish closing", async () => {
-    await verifyDashboard({ ...options("delayed-close"), shutdownTimeoutMs: 2000 });
+    await verifyDashboard({ ...options("delayed-close"), shutdownTimeoutMs: DEADLINE_MS });
     const calls = await browserCalls();
     expect(calls.filter((call) => call.command[0] === "session")).toHaveLength(2);
     expect(await Bun.file(join(sandbox, "browser-active")).text()).toBe("false");
