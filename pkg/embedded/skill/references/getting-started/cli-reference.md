@@ -12,6 +12,7 @@ dotfiles tool install fzf
 dotfiles tool dev list
 dotfiles tool uninstall fzf
 dotfiles tool update fzf
+dotfiles tool update --interactive
 dotfiles tool check --json
 dotfiles tool validate fzf --json
 dotfiles tool files fzf
@@ -233,6 +234,7 @@ Rolling release tags such as `latest` are retained as the installation target, i
 The dashboard's update action makes the same decisions as `dotfiles tool update <tool>`. A failed check answers with the query's error and installs nothing, and a tool that is not installed is refused. A tool whose check finds no newer release is not reinstalled; it is reported as up to date, or as `<installed> is ahead of the latest known version (<latest>)` when the installed version is newer.
 
 - `-f, --force`: Re-download and reinstall even if already up to date. A failed update check still fails the update.
+- `-i, --interactive`: Check every installed tool, then choose which available updates to install from a menu. Nothing is selected at first. Space or `x` toggles a tool, `/` filters the list, Enter installs the selection, and Ctrl-C leaves without updating anything and without an error. Tools a batch update leaves alone are not offered. A tool whose check fails is logged before the menu opens, and the command exits non-zero at the end. Requires an interactive terminal and is refused with `AGENT=1`. Cannot be combined with tool names, `--force` or `--shim-mode`.
 - `--shim-mode`: Used by generated shims running `<binary> @update`, which print nothing of their own. `update` then reports only what became of the tool: that it is pinned, already up to date, ahead of the latest release, moving to a new release, updated, or reinstalled without an update check. The progress of checking and installing is left out, and errors are reported as always.
 
 #### `dotfiles tool check [tool...]`

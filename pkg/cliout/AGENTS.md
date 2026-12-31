@@ -17,6 +17,7 @@ CLI output formatting for human and agent modes, interactive terminal detection,
   - Human mode: standard box-drawing glyphs (`├─ `, `└─ `, `│  `).
 - Interactive terminal detection (`IsTerminal`): checks if value is an `*os.File` descriptor connected to a terminal (via `isatty`); in-memory buffers and pipes always evaluate to false.
 - User confirmation prompts (`Confirm`): prompts with `[y/N]`, returning true only for affirmative answers (`y`, `yes`, case-insensitive).
+- Menus (`MultiSelect`): filterable multi-select built on `charm.land/huh/v2`, nothing preselected, `ErrCancelled` on Ctrl-C. Only this package imports `huh`; commands call `MultiSelect`.
 - Terminal dividers (`RenderDivider`): renders horizontal rule across terminal width (respecting `COLUMNS` or 80 columns) in human mode; produces no output in agent mode.
 
 ## Local gotchas
