@@ -1,7 +1,7 @@
 ---
 author: alexgorbatchev
 created_on: 2026-08-14 12:00
-last_modified: 2026-10-14 12:41
+last_modified: 2026-12-31 05:06
 status: current
 ---
 
@@ -15,7 +15,7 @@ The CLI is compiled from Go source (`cmd/dotfiles/`) into statically linked nati
 
 ### 1. Standalone Native Releases & Hosted Installer
 
-The CLI executable is distributed through GitHub Releases as versioned cross-platform `.tar.gz` archives (`dotfiles_<version>_darwin_amd64.tar.gz`, `dotfiles_<version>_darwin_arm64.tar.gz`, `dotfiles_<version>_linux_amd64.tar.gz`, `dotfiles_<version>_linux_arm64.tar.gz`) alongside a `checksums.txt` SHA-256 manifest. Each uncompressed target binary is verified against `maxBinarySizeBytes` (`29 MiB`) in `scripts/build/main.go` before `checksums.txt` is written. The hosted installer (`scripts/managed-installer/install.sh` / `curl -fsSL https://alexgorbatchev.github.io/dotfiles/install.sh | bash`) and `dotfiles self upgrade` (`pkg/updater`) download and extract the native binary into `~/.local/bin/dotfiles` without requiring Node.js, Bun, or npm.
+The CLI executable is distributed through GitHub Releases as versioned cross-platform `.tar.gz` archives (`dotfiles_<version>_darwin_amd64.tar.gz`, `dotfiles_<version>_darwin_arm64.tar.gz`, `dotfiles_<version>_linux_amd64.tar.gz`, `dotfiles_<version>_linux_arm64.tar.gz`) alongside a `checksums.txt` SHA-256 manifest. Each uncompressed target binary is verified against `maxBinarySizeBytes` (`32 MiB`) in `scripts/build/main.go` before `checksums.txt` is written. The hosted installer (`scripts/managed-installer/install.sh` / `curl -fsSL https://alexgorbatchev.github.io/dotfiles/install.sh | bash`) and `dotfiles self upgrade` (`pkg/updater`) download and extract the native binary into `~/.local/bin/dotfiles` without requiring Node.js, Bun, or npm.
 
 ### 2. Embedded TypeScript Declaration Types
 

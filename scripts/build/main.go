@@ -455,9 +455,9 @@ const bytesPerMiB = 1024 * 1024
 // release binary (a heavy dependency pulled in by mistake, an asset embedded twice),
 // not a cap on the binary. Ordinary growth from normal changes is handled by raising
 // it. It is set to the largest release target's size plus roughly 10% headroom:
-// darwin/amd64 measured 27,832,288 bytes (26.54 MiB) at 2.6.0, and 29 MiB leaves
-// 2.46 MiB (9.3%) above it.
-const maxBinarySizeBytes int64 = 29 * bytesPerMiB
+// darwin/amd64 measured 30,216,288 bytes (28.82 MiB) at 3.2.3, and 32 MiB leaves
+// 3.18 MiB (11.0%) above it.
+const maxBinarySizeBytes int64 = 32 * bytesPerMiB
 
 // releaseTarget is one platform the release build compiles a binary for.
 type releaseTarget struct {
